@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Properties{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Properties</h1>
+  <a class="btn" href="/properties/new">+ New property</a>
+</div>
+<form class="filters" method="get" action="/properties"
+      hx-get="/properties" hx-target="#results" hx-select="#results" hx-swap="outerHTML"
+      hx-trigger="input delay:300ms, submit" hx-push-url="true">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name, city or postcode…" aria-label="Search properties">
+  <button type="submit" class="btn secondary">Search</button>
+</form>
+<div id="results">
+  {% if page.items %}
+  <table>
+    <thead><tr><th>Name</th><th>Address</th><th>Type</th><th class="num">Occupied / units</th></tr></thead>
+    <tbody>
+    {% for p in page.items %}
+      <tr>
+        <td><a href="/properties/{{ p.id }}">{{ p.name }}</a></td>
+        <td>{{ p.address_line1 }}, {{ p.city }} {{ p.postcode }}</td>
+        <td>{{ p.property_type|label }}</td>
+        <td class="num">{{ p.occupied_count }} / {{ p.unit_count }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No properties found.</p>{% endif %}
+  {{ m.pager(page, request) }}
+</div>
+{% endblock %}

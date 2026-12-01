@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Home{% endblock %} · {{ settings.app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  {# HTMX: lets a form/link fetch HTML from the server and swap part of the page. Optional —
+     every page still works without it (plain links and forms). #}
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">HousingCRM</a>
+  <nav class="mainnav">
+    {% set nav = [
+      ("/tenants", "Tenants"),
+      ("/properties", "Properties"),
+      ("/units", "Units"),
+    ] %}
+    {% for href, label in nav %}
+      <a href="{{ href }}"{% if request.url.path.startswith(href) %} class="active"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</header>
+
+<main class="container">
+  {% if flash %}<div class="flash" role="status">{{ flash }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">{{ settings.app_name }} v{{ version }} · <a href="/docs">API docs</a></footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

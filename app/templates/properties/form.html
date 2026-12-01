@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ 'Edit property' if prop else 'New property' }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/properties">Properties</a>{% if prop %} / <a href="/properties/{{ prop.id }}">{{ prop.name }}</a>{% endif %}</p>
+<h1>{{ 'Edit property' if prop else 'New property' }}</h1>
+{{ m.error_summary(errors) }}
+<form method="post" class="card form-grid" novalidate>
+  {{ m.input("name", "Name", f, errors, required=true, placeholder="e.g. Riverside Court") }}
+  {{ m.select("property_type", "Type", [("apartment_block","Apartment block"),("house","House"),("hmo","HMO (shared house)"),("commercial","Commercial"),("other","Other")], f, errors) }}
+  {{ m.input("address_line1", "Address line 1", f, errors, required=true) }}
+  {{ m.input("address_line2", "Address line 2", f, errors) }}
+  {{ m.input("city", "City", f, errors, required=true) }}
+  {{ m.input("postcode", "Postcode", f, errors, required=true) }}
+  {{ m.textarea("notes", "Notes", f, errors) }}
+  <div class="form-actions">
+    <button type="submit" class="btn">Save</button>
+    <a href="{{ '/properties/%d' % prop.id if prop else '/properties' }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

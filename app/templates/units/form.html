@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ 'Edit unit' if unit else 'New unit' }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/units">Units</a>{% if unit %} / <a href="/units/{{ unit.id }}">{{ unit.property_name }} — {{ unit.label }}</a>{% endif %}</p>
+<h1>{{ 'Edit unit' if unit else 'New unit' }}</h1>
+{{ m.error_summary(errors) }}
+<form method="post" class="card form-grid" novalidate>
+  {% set property_options = [] %}
+  {% for p in properties %}{% set _ = property_options.append((p.id, p.name)) %}{% endfor %}
+  {{ m.select("property_id", "Property", property_options, f, errors, required=true, blank="Choose a property…") }}
+  {{ m.input("label", "Unit label", f, errors, required=true, placeholder="e.g. Flat 2B") }}
+  {{ m.input("bedrooms", "Bedrooms", f, errors, type="number") }}
+  {{ m.input("market_rent", "Market rent (per month)", f, errors, placeholder="1250.00") }}
+  {{ m.select("status", "Status", [("vacant","Vacant"),("occupied","Occupied"),("unavailable","Unavailable")], f, errors) }}
+  <div class="form-actions">
+    <button type="submit" class="btn">Save</button>
+    <a href="{{ '/units/%d' % unit.id if unit else '/units' }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

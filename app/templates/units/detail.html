@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ u.property_name }} — {{ u.label }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/units">Units</a> / <a href="/properties/{{ u.property_id }}">{{ u.property_name }}</a> / {{ u.label }}</p>
+<div class="page-head">
+  <h1>{{ u.label }} <small class="muted">{{ u.property_name }}</small> {{ m.badge(u.status) }}</h1>
+  <div class="actions">
+    <a class="btn" href="/units/{{ u.id }}/edit">Edit</a>
+    {{ m.confirm_button("/units/%d/delete" % u.id, "Delete", "Delete this unit? Only possible if it has no history.") }}
+  </div>
+</div>
+<section class="card">
+  <dl class="details">
+    <dt>Property</dt><dd><a href="/properties/{{ u.property_id }}">{{ u.property_name }}</a></dd>
+    <dt>Bedrooms</dt><dd>{{ u.bedrooms }}</dd>
+    <dt>Market rent</dt><dd>{{ u.market_rent_minor|money }} / month</dd>
+  </dl>
+</section>
+{% endblock %}

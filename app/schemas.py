@@ -1,0 +1,96 @@
+"""Input validation (Pydantic models).
+
+Every piece of data entering the CRM, from a web form or the JSON API, passes through
+one of these models first. Bad input is rejected here with a clear per-field message,
+before any SQL runs. (The database constraints from M1 are the second line of defence.)
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+PHONE_PATTERN = r"^[0-9+() -]{6,20}$"
+POSTCODE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$"
+
+PATTERN_MESSAGES = {
+    "email": "Enter a valid email address, like name@example.com.",
+    "phone": "Use 6–20 digits, spaces, +, - or brackets.",
+    "postcode": "Enter a valid postcode (2–10 letters/numbers).",
+}
+
+
+class FormModel(BaseModel):
+    """Base for all input models: trims whitespace, treats blank strings as 'not provided'."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _blank_to_none(cls, data):
+        if isinstance(data, dict):
+            return {k: (None if isinstance(v, str) and not v.strip() else v) for k, v in data.items()}
+        return data
+
+
+# --------------------------------------------------------------------------- M2
+PropertyType = Literal["house", "apartment_block", "hmo", "commercial", "other"]
+UnitStatus = Literal["vacant", "occupied", "unavailable"]
+TenantStatus = Literal["prospect", "active", "former"]
+
+
+class PropertyIn(FormModel):
+    name: str = Field(min_length=1, max_length=120)
+    address_line1: str = Field(min_length=1, max_length=200)
+    address_line2: str | None = Field(default=None, max_length=200)
+    city: str = Field(min_length=1, max_length=100)
+    postcode: str = Field(pattern=POSTCODE_PATTERN)
+    property_type: PropertyType = "apartment_block"
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class UnitIn(FormModel):
+    property_id: int
+    label: str = Field(min_length=1, max_length=50)
+    bedrooms: int = Field(default=1, ge=0, le=20)
+    market_rent_minor: int = Field(default=0, ge=0)
+    status: UnitStatus = "vacant"
+
+
+class TenantIn(FormModel):
+    first_name: str = Field(min_length=1, max_length=80)
+    last_name: str = Field(min_length=1, max_length=80)
+    email: str | None = Field(default=None, max_length=254, pattern=EMAIL_PATTERN)
+    phone: str | None = Field(default=None, pattern=PHONE_PATTERN)
+    date_of_birth: date | None = None
+    emergency_contact: str | None = Field(default=None, max_length=200)
+    status: TenantStatus = "prospect"
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+def parse(model: type[BaseModel], data: dict):
+    """Validate a form dict; on failure raise ValidationFailed carrying per-field messages."""
+    from app.errors import ValidationFailed
+
+    try:
+        return model.model_validate(data)
+    except ValidationError as exc:
+        raise ValidationFailed("Please fix the highlighted fields.", field_errors(exc)) from None
+
+
+def field_errors(exc: ValidationError) -> dict[str, str]:
+    """Turn Pydantic's error list into {field_name: friendly message} for forms."""
+    out: dict[str, str] = {}
+    for err in exc.errors():
+        field = str(err["loc"][0]) if err["loc"] else "__all__"
+        if err["type"] == "missing" or err.get("input") is None:
+            message = "This field is required."
+        elif err["type"] == "string_pattern_mismatch":
+            message = PATTERN_MESSAGES.get(field, "Invalid format.")
+        else:
+            message = err["msg"]
+        out.setdefault(field, message)
+    return out

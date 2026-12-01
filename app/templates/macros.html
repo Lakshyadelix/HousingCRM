@@ -1,0 +1,63 @@
+{# Reusable form & display pieces. Import with:  {% import "macros.html" as m %} #}
+
+{% macro input(name, label, f, errors, type="text", required=false, step=none, placeholder="", help="") -%}
+<div class="field{% if errors.get(name) %} has-error{% endif %}">
+  <label for="f-{{ name }}">{{ label }}{% if required %} <span class="req">*</span>{% endif %}</label>
+  <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}"
+         value="{{ f.get(name) if f.get(name) is not none else '' }}"
+         {%- if required %} required{% endif %}{% if step %} step="{{ step }}"{% endif %}
+         {%- if placeholder %} placeholder="{{ placeholder }}"{% endif %}
+         {%- if errors.get(name) %} aria-invalid="true"{% endif %}>
+  {% if help %}<small class="muted">{{ help }}</small>{% endif %}
+  {% if errors.get(name) %}<small class="error">{{ errors[name] }}</small>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro select(name, label, options, f, errors, required=false, blank=none) -%}
+{# options: list of (value, label) pairs #}
+<div class="field{% if errors.get(name) %} has-error{% endif %}">
+  <label for="f-{{ name }}">{{ label }}{% if required %} <span class="req">*</span>{% endif %}</label>
+  <select id="f-{{ name }}" name="{{ name }}"{% if required %} required{% endif %}>
+    {% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}
+    {% for value, text in options %}
+      <option value="{{ value }}"{% if f.get(name) is not none and f.get(name)|string == value|string %} selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+  {% if errors.get(name) %}<small class="error">{{ errors[name] }}</small>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro textarea(name, label, f, errors, rows=3) -%}
+<div class="field wide{% if errors.get(name) %} has-error{% endif %}">
+  <label for="f-{{ name }}">{{ label }}</label>
+  <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}">{{ f.get(name) or '' }}</textarea>
+  {% if errors.get(name) %}<small class="error">{{ errors[name] }}</small>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro badge(status) -%}
+<span class="badge badge-{{ status }}">{{ status|label }}</span>
+{%- endmacro %}
+
+{% macro error_summary(errors) -%}
+{% if errors %}
+<div class="alert" role="alert">
+  Please fix the highlighted fields.
+  {% if errors.get('__all__') %}<br>{{ errors['__all__'] }}{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro pager(page, request) -%}
+<nav class="pager">
+  {% if page.has_prev %}<a href="{{ with_page(request, page.page - 1) }}">← Previous</a>{% endif %}
+  <span class="muted">{{ page.total }} record{{ '' if page.total == 1 else 's' }}{% if page.pages > 1 %} · page {{ page.page }} of {{ page.pages }}{% endif %}</span>
+  {% if page.has_next %}<a href="{{ with_page(request, page.page + 1) }}">Next →</a>{% endif %}
+</nav>
+{%- endmacro %}
+
+{% macro confirm_button(action, label, message, cls="btn danger") -%}
+<form method="post" action="{{ action }}" class="inline" onsubmit="return confirm('{{ message }}')">
+  <button type="submit" class="{{ cls }}">{{ label }}</button>
+</form>
+{%- endmacro %}

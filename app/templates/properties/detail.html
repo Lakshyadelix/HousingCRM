@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/properties">Properties</a> / {{ p.name }}</p>
+<div class="page-head">
+  <h1>{{ p.name }}</h1>
+  <div class="actions">
+    <a class="btn" href="/properties/{{ p.id }}/edit">Edit</a>
+    {{ m.confirm_button("/properties/%d/delete" % p.id, "Delete", "Delete this property? Only possible if it has no units.") }}
+  </div>
+</div>
+
+<section class="card">
+  <dl class="details">
+    <dt>Address</dt><dd>{{ p.address_line1 }}{% if p.address_line2 %}, {{ p.address_line2 }}{% endif %}<br>{{ p.city }} {{ p.postcode }}</dd>
+    <dt>Type</dt><dd>{{ p.property_type|label }}</dd>
+    <dt>Notes</dt><dd class="pre">{{ p.notes or '—' }}</dd>
+  </dl>
+</section>
+
+<div class="page-head">
+  <h2>Units ({{ units|length }})</h2>
+  <a class="btn secondary" href="/units/new?property_id={{ p.id }}">+ Add unit</a>
+</div>
+{% if units %}
+<table>
+  <thead><tr><th>Unit</th><th class="num">Bedrooms</th><th class="num">Market rent</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for u in units %}
+    <tr>
+      <td><a href="/units/{{ u.id }}">{{ u.label }}</a></td>
+      <td class="num">{{ u.bedrooms }}</td>
+      <td class="num">{{ u.market_rent_minor|money }}</td>
+      <td>{{ m.badge(u.status) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No units yet.</p>{% endif %}
+{% endblock %}

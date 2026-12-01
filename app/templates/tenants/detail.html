@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t.first_name }} {{ t.last_name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/tenants">Tenants</a> / {{ t.first_name }} {{ t.last_name }}</p>
+<div class="page-head">
+  <h1>{{ t.first_name }} {{ t.last_name }} {{ m.badge(t.status) }}</h1>
+  <div class="actions">
+    <a class="btn" href="/tenants/{{ t.id }}/edit">Edit</a>
+    {% if t.status != 'former' %}
+      {{ m.confirm_button("/tenants/%d/archive" % t.id, "Archive", "Archive this tenant? Their history is kept.") }}
+    {% endif %}
+  </div>
+</div>
+
+<section class="card">
+  <dl class="details">
+    <dt>Email</dt><dd>{{ t.email or '—' }}</dd>
+    <dt>Phone</dt><dd>{{ t.phone or '—' }}</dd>
+    <dt>Date of birth</dt><dd>{{ t.date_of_birth or '—' }}</dd>
+    <dt>Emergency contact</dt><dd>{{ t.emergency_contact or '—' }}</dd>
+    <dt>Notes</dt><dd class="pre">{{ t.notes or '—' }}</dd>
+    <dt>Created</dt><dd>{{ t.created_at[:16]|replace('T', ' ') }} UTC</dd>
+    <dt>Last updated</dt><dd>{{ t.updated_at[:16]|replace('T', ' ') }} UTC</dd>
+  </dl>
+</section>
+{% block related %}{% endblock %}
+{% endblock %}

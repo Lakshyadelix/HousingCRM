@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ 'Edit tenant' if tenant else 'New tenant' }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/tenants">Tenants</a>{% if tenant %} / <a href="/tenants/{{ tenant.id }}">{{ tenant.first_name }} {{ tenant.last_name }}</a>{% endif %}</p>
+<h1>{{ 'Edit tenant' if tenant else 'New tenant' }}</h1>
+{{ m.error_summary(errors) }}
+<form method="post" class="card form-grid" novalidate>
+  {{ m.input("first_name", "First name", f, errors, required=true) }}
+  {{ m.input("last_name", "Last name", f, errors, required=true) }}
+  {{ m.input("email", "Email", f, errors, type="email") }}
+  {{ m.input("phone", "Phone", f, errors, type="tel") }}
+  {{ m.input("date_of_birth", "Date of birth", f, errors, type="date") }}
+  {{ m.select("status", "Status", [("prospect","Prospect"),("active","Active"),("former","Former")], f, errors) }}
+  {{ m.input("emergency_contact", "Emergency contact", f, errors, placeholder="Name and phone") }}
+  {{ m.textarea("notes", "Notes", f, errors) }}
+  <div class="form-actions">
+    <button type="submit" class="btn">Save</button>
+    <a href="{{ '/tenants/%d' % tenant.id if tenant else '/tenants' }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
