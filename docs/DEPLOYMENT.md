@@ -94,6 +94,6 @@ Schedule `python -m app.cli backup`, `python -m app.cli generate-rent` and `pyth
 ## Try production mode on your PC
 This runs exactly what Render runs, except over plain HTTP (so cookies can't be HTTPS-only), on a throwaway database:
 ```powershell
-$env:HOUSINGCRM_ENV="production"; $env:HOUSINGCRM_DEMO_MODE="1"; $env:HOUSINGCRM_COOKIE_SECURE="0"; $env:HOUSINGCRM_SECRET_KEY=(..venvScriptspython.exe -c "import secrets;print(secrets.token_hex(32))"); $env:HOUSINGCRM_ADMIN_PASSWORD="choose-one-locally"; $env:HOUSINGCRM_DB_PATH="data\demo-check.db"; .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8100
+$env:HOUSINGCRM_ENV="production"; $env:HOUSINGCRM_DEMO_MODE="1"; $env:HOUSINGCRM_COOKIE_SECURE="0"; $env:HOUSINGCRM_SECRET_KEY=(.\.venv\Scripts\python.exe -c "import secrets;print(secrets.token_hex(32))"); $env:HOUSINGCRM_ADMIN_PASSWORD="choose-one-locally"; $env:HOUSINGCRM_DB_PATH="data\demo-check.db"; .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8100
 ```
 Open <http://localhost:8100>. Close that PowerShell window afterwards, so the variables don't affect your normal dev server.
