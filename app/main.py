@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -29,17 +30,20 @@ from fastapi.responses import PlainTextResponse
 
 from app.deps import DB, current_user_optional, require_user
 from app.errors import AppError, NotAuthenticated
+from app.routes.api import leases as api_leases
 from app.routes.api import properties as api_properties
 from app.routes.api import tenants as api_tenants
 from app.routes.web import audit as web_audit
 from app.routes.web import auth as web_auth
+from app.routes.web import leases as web_leases
 from app.routes.web import properties as web_properties
 from app.routes.web import tenants as web_tenants
 from app.services import audit as audit_service
 from app.web import render
 
 # Routers that require a logged-in user for EVERY route they contain.
-PROTECTED_ROUTERS = (api_tenants, api_properties, web_tenants, web_properties, web_audit)
+PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases,
+                     web_tenants, web_properties, web_leases, web_audit)
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -100,6 +104,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return RedirectResponse(f"/login?next={quote(str(request.url.path))}", status_code=303)
         _attach_user(request)
         return render(request, "error.html", exc.status_code, code=exc.status_code, message=exc.message)
+
+    @app.exception_handler(RequestValidationError)
+    async def body_invalid(request: Request, exc: RequestValidationError):
+        """Bad JSON bodies get the same {detail, errors: {field: message}} shape as service errors."""
+        errors: dict[str, str] = {}
+        for err in exc.errors():
+            loc = [str(part) for part in err["loc"] if part not in ("body", "query", "path")]
+            errors.setdefault(loc[0] if loc else "__all__", err["msg"])
+        return JSONResponse({"detail": "Please fix the highlighted fields.", "errors": errors}, status_code=422)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):

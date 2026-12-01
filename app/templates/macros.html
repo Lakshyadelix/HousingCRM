@@ -94,6 +94,21 @@
 {% endif %}
 {%- endmacro %}
 
+{% macro lease_table(leases, new_url=none) -%}
+<div class="page-head"><h2>Leases</h2>{% if new_url and user.can_edit %}<a class="btn small secondary" href="{{ new_url }}">+ New lease</a>{% endif %}</div>
+{% if leases %}
+<table class="card">
+  <thead><tr><th>Lease</th><th>Tenants</th><th>Start</th><th>End</th><th class="num">Balance</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for l in leases %}
+    <tr><td><a href="/leases/{{ l.id }}">{{ l.property_name }} — {{ l.unit_label }}</a></td><td>{{ l.tenant_names }}</td>
+        <td>{{ l.start_date }}</td><td>{{ l.end_date or 'Rolling' }}</td><td class="num">{{ l.balance_minor|money }}</td><td>{{ badge(l.status) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No leases yet.</p>{% endif %}
+{%- endmacro %}
+
 {% macro confirm_button(action, label, message, cls="btn danger") -%}
 <form method="post" action="{{ action }}" class="inline" onsubmit="return confirm('{{ message }}')">
   <button type="submit" class="{{ cls }}">{{ label }}</button>

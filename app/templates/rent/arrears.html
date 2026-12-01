@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Rent & arrears{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Rent &amp; arrears</h1>
+  {% if user.can_edit %}
+  <form method="post" action="/rent/generate" class="inline">
+    <button type="submit" class="btn" title="Creates any rent charges that have fallen due. Safe to click repeatedly.">Generate due rent charges</button>
+  </form>
+  {% endif %}
+</div>
+<div class="kpis">
+  <div class="kpi{% if total > 0 %} bad{% endif %}"><div class="value">{{ total|money }}</div><div class="label">Total arrears</div></div>
+  <div class="kpi"><div class="value">{{ rows|length }}</div><div class="label">Leases in arrears</div></div>
+</div>
+<p class="muted">Payments are applied to the oldest charges first, so "oldest unpaid" is the due date of the earliest charge not fully covered.</p>
+{% if rows %}
+<table>
+  <thead><tr><th>Lease</th><th>Tenants</th><th class="num">Owed</th><th>Oldest unpaid</th><th class="num">Days overdue</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr{% if r.days_overdue > 30 %} class="overdue"{% endif %}>
+      <td><a href="/leases/{{ r.lease_id }}">{{ r.property_name }} — {{ r.unit_label }}</a></td>
+      <td>{{ r.tenant_names }}</td>
+      <td class="num">{{ r.balance_minor|money }}</td>
+      <td>{{ r.oldest_unpaid }}</td>
+      <td class="num">{{ r.days_overdue }}</td>
+      <td>{{ m.badge(r.status) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">Nobody owes anything right now.</p>
+{% endif %}
+{% endblock %}

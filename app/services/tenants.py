@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from app.errors import NotFound
+from app.errors import Conflict, NotFound
 from app.repositories import tenants as tenant_repo
 from app.schemas import TenantIn
 from app.services import audit
@@ -48,6 +48,9 @@ def update_tenant(conn: sqlite3.Connection, tenant_id: int, data: TenantIn, acto
 def archive_tenant(conn: sqlite3.Connection, tenant_id: int, actor=None) -> dict:
     """CRMs rarely delete people: we mark them 'former' so their history stays intact."""
     before = get_tenant(conn, tenant_id)
+    if conn.execute("SELECT 1 FROM lease_tenants lt JOIN leases l ON l.id = lt.lease_id "
+                    "WHERE lt.tenant_id = ? AND l.status = 'active'", (tenant_id,)).fetchone():
+        raise Conflict("This tenant is on an active lease. End the lease first.")
     with conn:
         tenant_repo.update(conn, tenant_id, {"status": "former"})
         audit.record_change(conn, actor, "archive", "tenant", tenant_id, before, tenant_repo.get(conn, tenant_id))

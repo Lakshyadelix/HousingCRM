@@ -19,6 +19,8 @@
       ("/tenants", "Tenants"),
       ("/properties", "Properties"),
       ("/units", "Units"),
+      ("/leases", "Leases"),
+      ("/rent", "Rent"),
     ] %}
     {% for href, label in nav %}
       <a href="{{ href }}"{% if request.url.path.startswith(href) %} class="active"{% endif %}>{{ label }}</a>

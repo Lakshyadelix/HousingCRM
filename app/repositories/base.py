@@ -22,17 +22,22 @@ def _ident(name: str) -> str:
     return name
 
 
+def _params(params):
+    """Named parameters (:name) arrive as a dict and must stay a dict; positional ones become a tuple."""
+    return params if isinstance(params, dict) else tuple(params)
+
+
 def fetch_all(conn: sqlite3.Connection, sql: str, params: Iterable[Any] = ()) -> list[dict]:
-    return [dict(row) for row in conn.execute(sql, tuple(params))]
+    return [dict(row) for row in conn.execute(sql, _params(params))]
 
 
 def fetch_one(conn: sqlite3.Connection, sql: str, params: Iterable[Any] = ()) -> dict | None:
-    row = conn.execute(sql, tuple(params)).fetchone()
+    row = conn.execute(sql, _params(params)).fetchone()
     return dict(row) if row else None
 
 
 def scalar(conn: sqlite3.Connection, sql: str, params: Iterable[Any] = ()) -> Any:
-    row = conn.execute(sql, tuple(params)).fetchone()
+    row = conn.execute(sql, _params(params)).fetchone()
     return row[0] if row else None
 
 

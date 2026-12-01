@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Lease #{{ lease.id }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/leases">Leases</a> / Lease #{{ lease.id }}</p>
+<div class="page-head">
+  <h1>{{ lease.property_name }} — {{ lease.unit_label }} {{ m.badge(lease.status) }}</h1>
+  <div class="actions">{% if user.can_edit and lease.status == 'draft' %}
+    <a class="btn secondary" href="/leases/{{ lease.id }}/edit">Edit</a>
+    {{ m.confirm_button("/leases/%d/activate" % lease.id, "Activate", "Activate this lease? The unit becomes occupied and rent starts being charged.", "btn") }}
+  {% endif %}</div>
+</div>
+
+<div class="kpis">
+  <div class="kpi{% if lease.balance_minor > 0 %} bad{% endif %}"><div class="value">{{ lease.balance_minor|money }}</div><div class="label">Balance owed</div></div>
+  <div class="kpi"><div class="value">{{ lease.rent_minor|money }}</div><div class="label">Rent per {{ 'week' if lease.rent_frequency == 'weekly' else 'month' }}</div></div>
+  <div class="kpi"><div class="value">{{ lease.deposit_minor|money }}</div><div class="label">Deposit</div></div>
+</div>
+
+<div class="grid-2">
+<section class="card">
+  <h2>Terms</h2>
+  <dl class="details">
+    <dt>Unit</dt><dd><a href="/units/{{ lease.unit_id }}">{{ lease.property_name }} — {{ lease.unit_label }}</a></dd>
+    <dt>Start</dt><dd>{{ lease.start_date }}</dd>
+    <dt>End</dt><dd>{{ lease.end_date or 'Rolling (no fixed end)' }}</dd>
+    <dt>Rent due</dt><dd>{% if lease.rent_frequency == 'weekly' %}Weekly, from the start date{% else %}Day {{ lease.rent_due_day }} of each month{% endif %}</dd>
+  </dl>
+  <h2>Tenants</h2>
+  <ul>{% for t in tenants %}<li><a href="/tenants/{{ t.id }}">{{ t.first_name }} {{ t.last_name }}</a>{% if t.is_primary %} <small class="muted">(primary)</small>{% endif %}</li>{% endfor %}</ul>
+</section>
+
+<section class="card">
+  {% if user.can_edit and lease.status != 'draft' %}
+  <h2>Record a payment</h2>
+  <form method="post" action="/leases/{{ lease.id }}/payments" class="form-grid">
+    <div class="field"><label for="p-date">Paid on</label><input id="p-date" type="date" name="paid_on" value="{{ today }}" required></div>
+    <div class="field"><label for="p-amount">Amount</label><input id="p-amount" name="amount" placeholder="{{ lease.rent_minor|amount }}" required></div>
+    <div class="field"><label for="p-method">Method</label>
+      <select id="p-method" name="method">{% for mth in methods %}<option value="{{ mth }}">{{ mth|label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="p-ref">Reference</label><input id="p-ref" name="reference" placeholder="optional"></div>
+    <div class="form-actions"><button type="submit" class="btn">Record payment</button></div>
+  </form>
+  {% endif %}
+  {% if user.can_edit and lease.status == 'active' %}
+  <h2>End this lease</h2>
+  <form method="post" action="/leases/{{ lease.id }}/end" class="form-grid"
+        onsubmit="return confirm('End this lease? The unit becomes vacant and charges after the end date are removed.')">
+    <div class="field"><label for="e-date">End date</label><input id="e-date" type="date" name="end_date" value="{{ today }}" required></div>
+    <div class="field"><label><input type="checkbox" name="terminated"> Terminated early</label></div>
+    <div class="form-actions"><button type="submit" class="btn danger">End lease</button></div>
+  </form>
+  {% endif %}
+  {% if lease.status == 'draft' %}<p class="muted">This lease is a draft. Activate it to start charging rent and recording payments.</p>{% endif %}
+  {% if lease.status in ('ended', 'terminated') and not user.can_edit %}<p class="muted">This lease has finished.</p>{% endif %}
+</section>
+</div>
+
+<h2>Rent statement</h2>
+{% if statement %}
+<table class="card">
+  <thead><tr><th>Date</th><th>Description</th><th class="num">Charge</th><th class="num">Payment</th><th class="num">Balance</th></tr></thead>
+  <tbody>
+  {% for s in statement %}
+    <tr>
+      <td>{{ s.entry_date }}</td>
+      <td>{{ s.description }}</td>
+      <td class="num">{{ s.debit_minor|money if s.debit_minor else '' }}</td>
+      <td class="num">{{ s.credit_minor|money if s.credit_minor else '' }}</td>
+      <td class="num">{{ s.balance_minor|money }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No charges or payments yet.</p>
+{% endif %}
+{{ m.history(history) }}
+{% endblock %}

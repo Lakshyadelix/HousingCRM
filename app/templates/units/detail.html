@@ -17,5 +17,6 @@
     <dt>Market rent</dt><dd>{{ u.market_rent_minor|money }} / month</dd>
   </dl>
 </section>
+{{ m.lease_table(leases, "/leases/new?unit_id=%d" % u.id) }}
 {{ m.history(history) }}
 {% endblock %}

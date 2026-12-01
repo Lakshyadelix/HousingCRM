@@ -46,12 +46,13 @@ TENANTS = [
 ]
 
 LEASES = [
-    # unit index, [tenant indexes] (first = primary), start offset, length days, rent, deposit
-    (0, [0], -300, 365, 95000, 109600),
-    (1, [1, 2], -120, 365, 125000, 144200),
-    (3, [3], -540, None, 150000, 173000),  # rolling (no end date)
-    (4, [4], -60, 730, 180000, 207600),
-    (5, [5], -200, 365, 110000, 126900),
+    # unit index, [tenant indexes] (first = primary), start offset, length days, rent, deposit,
+    # (charges left unpaid, extra part-payment on the first unpaid one) — to create realistic arrears
+    (0, [0], -300, 365, 95000, 109600, (1, 0)),         # Amara: latest month unpaid
+    (1, [1, 2], -120, 365, 125000, 144200, (1, 60000)),  # Hughes: paid 600 of the latest 1,250
+    (3, [3], -540, None, 150000, 173000, (3, 0)),       # Dev: three months behind (rolling lease)
+    (4, [4], -60, 730, 180000, 207600, (0, 0)),         # Elena: fully paid
+    (5, [5], -200, 365, 110000, 126900, (0, 0)),        # Femi: fully paid
 ]
 
 MAINTENANCE = [
@@ -123,13 +124,16 @@ def seed(conn: sqlite3.Connection) -> bool:
             for row in TENANTS
         ]
 
-        for unit, tenants, start, length, rent, deposit in LEASES:
+        lease_plan = []
+        for unit, tenants, start, length, rent, deposit, arrears in LEASES:
             end = _d(start + length) if length else None
+            due_day = min(date.fromisoformat(_d(start)).day, 28)
             lease_id = conn.execute(
-                "INSERT INTO leases (unit_id, start_date, end_date, rent_minor, deposit_minor, status) "
-                "VALUES (?, ?, ?, ?, ?, 'active')",
-                (unit_ids[unit], _d(start), end, rent, deposit),
+                "INSERT INTO leases (unit_id, start_date, end_date, rent_minor, rent_due_day, deposit_minor, status) "
+                "VALUES (?, ?, ?, ?, ?, ?, 'active')",
+                (unit_ids[unit], _d(start), end, rent, due_day, deposit),
             ).lastrowid
+            lease_plan.append((lease_id, arrears))
             for position, t in enumerate(tenants):
                 conn.execute(
                     "INSERT INTO lease_tenants (lease_id, tenant_id, is_primary) VALUES (?, ?, ?)",
@@ -144,4 +148,21 @@ def seed(conn: sqlite3.Connection) -> bool:
                 (unit_ids[unit], tenant_ids[tenant] if tenant is not None else None,
                  title, category, priority, status),
             )
+
+    # M5: charge rent from each lease's start to today, then record payments for most of it.
+    from app.services.leases import generate_rent
+
+    generate_rent(conn)
+    with conn:
+        for lease_id, (unpaid, part) in lease_plan:
+            charges = conn.execute("SELECT due_date, amount_minor FROM rent_charges WHERE lease_id = ? "
+                                   "ORDER BY due_date", (lease_id,)).fetchall()
+            paid = charges[: len(charges) - unpaid] if unpaid else charges
+            for i, (due, amount) in enumerate(paid):
+                paid_on = min(date.fromisoformat(due) + timedelta(days=i % 3), date.today()).isoformat()
+                conn.execute("INSERT INTO payments (lease_id, paid_on, amount_minor, method, reference) "
+                             "VALUES (?, ?, ?, 'bank_transfer', ?)", (lease_id, paid_on, amount, f"SO-{lease_id}-{i + 1}"))
+            if part and unpaid:
+                conn.execute("INSERT INTO payments (lease_id, paid_on, amount_minor, method, reference) "
+                             "VALUES (?, ?, ?, 'card', 'part payment')", (lease_id, date.today().isoformat(), part))
     return True

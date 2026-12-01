@@ -100,6 +100,41 @@ class PasswordChange(FormModel):
         return self
 
 
+# --------------------------------------------------------------------------- M5
+PaymentMethod = Literal["bank_transfer", "card", "cash", "cheque", "other"]
+
+
+class LeaseIn(FormModel):
+    unit_id: int
+    tenant_ids: list[int] = Field(min_length=1)   # first one is the primary tenant
+    start_date: date
+    end_date: date | None = None                   # None = rolling / periodic tenancy
+    rent_minor: int = Field(gt=0)
+    rent_frequency: Literal["weekly", "monthly"] = "monthly"
+    rent_due_day: int = Field(default=1, ge=1, le=28)
+    deposit_minor: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.end_date and self.end_date < self.start_date:
+            raise ValueError("End date can't be before the start date.")
+        if len(set(self.tenant_ids)) != len(self.tenant_ids):
+            raise ValueError("A tenant is listed twice.")
+        return self
+
+
+class PaymentIn(FormModel):
+    paid_on: date
+    amount_minor: int = Field(gt=0)
+    method: PaymentMethod = "bank_transfer"
+    reference: str | None = Field(default=None, max_length=100)
+
+
+class LeaseEnd(FormModel):
+    end_date: date
+    terminated: bool = False   # False = ended normally, True = terminated early
+
+
 def parse(model: type[BaseModel], data: dict):
     """Validate a form dict; on failure raise ValidationFailed carrying per-field messages."""
     from app.errors import ValidationFailed

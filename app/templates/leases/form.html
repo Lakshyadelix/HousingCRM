@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ 'Edit lease' if lease else 'New lease' }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/leases">Leases</a>{% if lease %} / <a href="/leases/{{ lease.id }}">Lease #{{ lease.id }}</a>{% endif %}</p>
+<h1>{{ 'Edit draft lease' if lease else 'New lease' }}</h1>
+<p class="muted">A new lease starts as a <strong>draft</strong>. Nothing is charged until you activate it.</p>
+{{ m.error_summary(errors) }}
+<form method="post" class="card form-grid" novalidate>
+  <div class="field{% if errors.get('unit_id') %} has-error{% endif %}">
+    <label for="f-unit_id">Unit <span class="req">*</span></label>
+    <select id="f-unit_id" name="unit_id" required>
+      <option value="">Choose a unit…</option>
+      {% for u in units %}
+        <option value="{{ u.id }}"{% if f.get('unit_id')|string == u.id|string %} selected{% endif %}>{{ u.name }} ({{ u.status|label }})</option>
+      {% endfor %}
+    </select>
+    {% if errors.get('unit_id') %}<small class="error">{{ errors['unit_id'] }}</small>{% endif %}
+  </div>
+  <div class="field wide{% if errors.get('tenant_ids') %} has-error{% endif %}">
+    <label>Tenants <span class="req">*</span> <small class="muted">tick everyone on the lease; pick one as primary</small></label>
+    <div class="checklist card">
+      {% for t in tenants %}
+      <label>
+        <input type="checkbox" name="tenant_ids" value="{{ t.id }}"{% if t.id|string in selected %} checked{% endif %}>
+        {{ t.name }} <span class="muted">({{ t.status|label }})</span>
+        <span class="muted" style="margin-left:auto">primary
+          <input type="radio" name="primary_tenant" value="{{ t.id }}"{% if f.get('primary_tenant')|string == t.id|string %} checked{% endif %}></span>
+      </label>
+      {% else %}
+      <p class="empty">No current tenants. <a href="/tenants/new">Add one first.</a></p>
+      {% endfor %}
+    </div>
+    {% if errors.get('tenant_ids') %}<small class="error">{{ errors['tenant_ids'] }}</small>{% endif %}
+  </div>
+  {{ m.input("start_date", "Start date", f, errors, type="date", required=true) }}
+  {{ m.input("end_date", "End date", f, errors, type="date", help="Leave blank for a rolling tenancy") }}
+  {{ m.input("rent", "Rent", f, errors, required=true, placeholder="1250.00") }}
+  {{ m.select("rent_frequency", "Frequency", [("monthly","Monthly"),("weekly","Weekly")], f, errors) }}
+  {{ m.input("rent_due_day", "Due day of month", f, errors, type="number", help="1–28; monthly leases only") }}
+  {{ m.input("deposit", "Deposit", f, errors, placeholder="0.00") }}
+  {% if errors.get('__all__') %}<p class="field wide error">{{ errors['__all__'] }}</p>{% endif %}
+  <div class="form-actions">
+    <button type="submit" class="btn">Save draft</button>
+    <a href="{{ '/leases/%d' % lease.id if lease else '/leases' }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

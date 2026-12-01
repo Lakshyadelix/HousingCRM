@@ -24,5 +24,6 @@
     <dt>Last updated</dt><dd>{{ t.updated_at[:16]|replace('T', ' ') }} UTC</dd>
   </dl>
 </section>
+{{ m.lease_table(leases, "/leases/new?tenant_id=%d" % t.id) }}
 {{ m.history(history) }}
 {% endblock %}

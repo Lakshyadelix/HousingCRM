@@ -8,6 +8,7 @@ from app.deps import DB, Editor
 from app.errors import Conflict, ValidationFailed
 from app.money import to_minor
 from app.repositories import audit as audit_repo
+from app.repositories import leases as lease_repo
 from app.repositories import properties as property_repo
 from app.repositories import units as unit_repo
 from app.schemas import PropertyIn, UnitIn, parse
@@ -119,7 +120,8 @@ async def unit_create(request: Request, conn: DB, user: Editor):
 @router.get("/units/{unit_id}")
 def unit_detail(request: Request, unit_id: int, conn: DB):
     return render(request, "units/detail.html", u=svc.get_unit(conn, unit_id),
-                  history=audit_repo.for_entity(conn, "unit", unit_id))
+                  history=audit_repo.for_entity(conn, "unit", unit_id),
+                  leases=lease_repo.for_unit(conn, unit_id))
 
 
 @router.get("/units/{unit_id}/edit")

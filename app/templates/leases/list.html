@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Leases{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Leases</h1>
+  {% if user.can_edit %}<a class="btn" href="/leases/new">+ New lease</a>{% endif %}
+</div>
+<form class="filters" method="get" action="/leases"
+      hx-get="/leases" hx-target="#results" hx-select="#results" hx-swap="outerHTML"
+      hx-trigger="input delay:300ms, change, submit" hx-push-url="true">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search tenant, property or unit…" aria-label="Search leases">
+  <select name="status" aria-label="Filter by status">
+    <option value="">All statuses</option>
+    {% for s in statuses %}<option value="{{ s }}"{% if s == status %} selected{% endif %}>{{ s|label }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="btn secondary">Search</button>
+</form>
+<div id="results">
+  {% if page.items %}
+  <table>
+    <thead><tr><th>Unit</th><th>Tenants</th><th>Start</th><th>End</th><th class="num">Rent</th><th class="num">Balance</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for l in page.items %}
+      <tr{% if l.balance_minor > 0 and l.status == 'active' %} class="overdue"{% endif %}>
+        <td><a href="/leases/{{ l.id }}">{{ l.property_name }} — {{ l.unit_label }}</a></td>
+        <td>{{ l.tenant_names or '—' }}</td>
+        <td>{{ l.start_date }}</td>
+        <td>{{ l.end_date or 'Rolling' }}</td>
+        <td class="num">{{ l.rent_minor|money }} / {{ 'wk' if l.rent_frequency == 'weekly' else 'mo' }}</td>
+        <td class="num">{{ l.balance_minor|money }}</td>
+        <td>{{ m.badge(l.status) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No leases match.</p>
+  {% endif %}
+  {{ m.pager(page, request) }}
+</div>
+{% endblock %}
