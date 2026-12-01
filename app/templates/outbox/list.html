@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Outbox{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Email outbox</h1>
+  <form method="post" action="/outbox/run" class="inline"><button type="submit" class="btn">Run reminders now</button></form>
+</div>
+<p class="muted">
+  Delivery: <strong>{{ 'kept here, not sent (outbox mode)' if backend == 'outbox' else 'sent by SMTP' }}</strong>.
+  Tenants in arrears get reminders at {% for d, name in stages.items() %}{{ d }}{{ ', ' if not loop.last }}{% endfor %} days overdue;
+  managers and admins get one alert when a repair passes its deadline. Re-running never sends the same reminder twice.
+  Schedule it daily with <code>python -m app.cli send-reminders</code>.
+</p>
+<p class="muted">Queued {{ counts.get('queued', 0) }} · Sent {{ counts.get('sent', 0) }} · Failed {{ counts.get('failed', 0) }}</p>
+<form class="filters" method="get" action="/outbox">
+  <select name="kind" aria-label="Type">
+    <option value="">All types</option>
+    {% for k in kinds %}<option value="{{ k }}"{% if k == filters.kind %} selected{% endif %}>{{ k|label }}</option>{% endfor %}
+  </select>
+  <select name="status" aria-label="Status">
+    <option value="">Any status</option>
+    {% for s in ['queued', 'sent', 'failed'] %}<option value="{{ s }}"{% if s == filters.status %} selected{% endif %}>{{ s|label }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="btn secondary">Filter</button>
+  <a href="/outbox">Clear</a>
+</form>
+{% if page.items %}
+<table>
+  <thead><tr><th>Created (UTC)</th><th>Type</th><th>To</th><th>Subject</th><th>About</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for e in page.items %}
+    <tr>
+      <td>{{ e.created_at[:16]|replace('T', ' ') }}</td>
+      <td>{{ e.kind|label }}</td>
+      <td>{{ e.to_address }}</td>
+      <td><a href="/outbox/{{ e.id }}">{{ e.subject }}</a></td>
+      <td>{{ m.entity_link(e.entity_type, e.entity_id) }}</td>
+      <td>{{ m.badge(e.status) }}{% if e.last_error %}<br><small class="muted">{{ e.last_error }}</small>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No emails yet. Click <strong>Run reminders now</strong>.</p>{% endif %}
+{{ m.pager(page, request) }}
+{% endblock %}

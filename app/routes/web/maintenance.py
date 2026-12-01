@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request
 from app.deps import DB, Editor
 from app.errors import AppError, ValidationFailed
 from app.money import from_minor, to_minor
+from app.repositories import outbox as outbox_repo
 from app.repositories import audit as audit_repo
 from app.repositories import maintenance as repo
 from app.repositories import properties as property_repo
@@ -74,7 +75,8 @@ async def request_create(request: Request, conn: DB, user: Editor):
 def request_detail(request: Request, request_id: int, conn: DB):
     item = svc.get_request(conn, request_id)
     return render(request, "maintenance/detail.html", item=item, notes=repo.notes(conn, request_id),
-                  history=audit_repo.for_entity(conn, "maintenance", request_id), sla=svc.SLA_HOURS)
+                  history=audit_repo.for_entity(conn, "maintenance", request_id), sla=svc.SLA_HOURS,
+                  emails=outbox_repo.for_entity(conn, "maintenance", request_id))
 
 
 @router.get("/maintenance/{request_id}/edit")

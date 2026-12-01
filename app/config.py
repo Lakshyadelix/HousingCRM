@@ -17,6 +17,16 @@ dev database, a test database, or a production one without edits.
     HOUSINGCRM_DEMO_MODE      "1" = public demo: the database is wiped and re-seeded on every start,
                               the shared demo logins are shown on the login page, and those
                               shared accounts can't be locked out or have their password changed
+    HOUSINGCRM_BASE_URL       public address used in links inside emails (default: Render's
+                              RENDER_EXTERNAL_URL if present, else http://localhost:8000)
+
+  Email (M10):
+    HOUSINGCRM_EMAIL_BACKEND  "outbox" (default): emails are kept in the database and shown on the
+                              Outbox page, nothing leaves the server. "smtp": really send them.
+                              Demo mode always uses "outbox".
+    HOUSINGCRM_EMAIL_FROM     sender address (default: HousingCRM <no-reply@example.com>)
+    HOUSINGCRM_SMTP_HOST / _PORT (587) / _USER / _PASSWORD   mail server for the smtp backend (STARTTLS)
+
     HOUSINGCRM_ADMIN_PASSWORD password for the seeded admin account. In production it's never
                               the published demo one; if unset, admin gets a random password nobody knows
 """
@@ -42,6 +52,13 @@ class Settings:
     env: str = "development"
     demo_mode: bool = False
     admin_password: str | None = None
+    base_url: str = "http://localhost:8000"
+    email_backend: str = "outbox"
+    email_from: str = "HousingCRM <no-reply@example.com>"
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
 
     @property
     def is_production(self) -> bool:
@@ -89,4 +106,12 @@ def load_settings() -> Settings:
         env=env,
         demo_mode=_flag("HOUSINGCRM_DEMO_MODE"),
         admin_password=os.environ.get("HOUSINGCRM_ADMIN_PASSWORD") or None,
+        base_url=(os.environ.get("HOUSINGCRM_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL")
+                  or "http://localhost:8000").rstrip("/"),
+        email_backend=os.environ.get("HOUSINGCRM_EMAIL_BACKEND", "outbox").strip().lower(),
+        email_from=os.environ.get("HOUSINGCRM_EMAIL_FROM", "HousingCRM <no-reply@example.com>"),
+        smtp_host=os.environ.get("HOUSINGCRM_SMTP_HOST") or None,
+        smtp_port=int(os.environ.get("HOUSINGCRM_SMTP_PORT", "587")),
+        smtp_user=os.environ.get("HOUSINGCRM_SMTP_USER") or None,
+        smtp_password=os.environ.get("HOUSINGCRM_SMTP_PASSWORD") or None,
     )

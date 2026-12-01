@@ -150,3 +150,10 @@ form.inline { display: inline; }
 .login-box.wide { max-width: 520px; }
 .demo-logins { margin-top: 1.2rem; font-size: .9rem; }
 .demo-logins code { font-size: .85rem; }
+
+/* M10 outbox */
+.badge-queued { background: var(--info-bg); color: var(--primary); }
+.badge-sent { background: var(--ok-bg); color: var(--ok); }
+.badge-failed { background: var(--danger-bg); color: var(--danger); }
+.email-body { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+              padding: 1rem 1.2rem; font: .92rem/1.5 ui-monospace, Consolas, monospace; max-width: 80ch; }

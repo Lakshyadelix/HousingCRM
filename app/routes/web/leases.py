@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from app.deps import DB, Editor
 from app.errors import AppError, ValidationFailed
 from app.money import from_minor, to_minor
+from app.repositories import outbox as outbox_repo
 from app.repositories import audit as audit_repo
 from app.repositories import leases as lease_repo
 from app.repositories import rent as rent_repo
@@ -84,6 +85,7 @@ def lease_detail(request: Request, lease_id: int, conn: DB):
     return render(request, "leases/detail.html", lease=lease, tenants=lease_repo.tenants(conn, lease_id),
                   statement=svc.statement(conn, lease_id), payments=rent_repo.payments(conn, lease_id),
                   history=audit_repo.for_entity(conn, "lease", lease_id), methods=METHODS,
+                  emails=outbox_repo.for_entity(conn, "lease", lease_id),
                   today=date.today().isoformat())
 
 

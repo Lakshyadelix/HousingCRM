@@ -109,6 +109,23 @@
 {% else %}<p class="empty">No leases yet.</p>{% endif %}
 {%- endmacro %}
 
+{% macro emails(items) -%}
+{% if user.can_edit %}
+<h2>Emails</h2>
+{% if items %}
+<table class="card">
+  <thead><tr><th>Created (UTC)</th><th>To</th><th>Subject</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for e in items %}
+    <tr><td>{{ e.created_at[:16]|replace('T', ' ') }}</td><td>{{ e.to_address }}</td>
+        <td><a href="/outbox/{{ e.id }}">{{ e.subject }}</a></td><td>{{ badge(e.status) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No emails about this record yet.</p>{% endif %}
+{% endif %}
+{%- endmacro %}
+
 {% macro confirm_button(action, label, message, cls="btn danger") -%}
 <form method="post" action="{{ action }}" class="inline" data-confirm="{{ message }}">
   <button type="submit" class="{{ cls }}">{{ label }}</button>

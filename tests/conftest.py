@@ -79,3 +79,10 @@ def client(make_client):
 def anon(make_client):
     """Not logged in."""
     return make_client(None)
+
+
+def latest_schema_version() -> str:
+    """The newest migration's version, so tests don't need editing for every new migration."""
+    from app.db import discover_migrations
+
+    return discover_migrations()[-1].version

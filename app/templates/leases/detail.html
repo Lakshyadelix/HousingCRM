@@ -75,5 +75,6 @@
 {% else %}
 <p class="empty">No charges or payments yet.</p>
 {% endif %}
+{{ m.emails(emails) }}
 {{ m.history(history) }}
 {% endblock %}

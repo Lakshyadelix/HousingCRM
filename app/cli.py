@@ -10,6 +10,7 @@
     python -m app.cli import tenants|properties FILE [--dry-run]   load records from a CSV
     python -m app.cli export KIND [--to FILE]      write tenants/properties/units/leases/payments/maintenance CSV
     python -m app.cli generate-rent                create any rent charges that have fallen due (cron-friendly)
+    python -m app.cli send-reminders [--as-of D]   queue + deliver rent and repair reminder emails (cron-friendly)
 """
 
 from __future__ import annotations
@@ -51,6 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument("kind", choices=["tenants", "properties", "units", "leases", "payments", "maintenance"])
     exp.add_argument("--to", help="output file (default: print to screen)")
     sub.add_parser("generate-rent", help="create rent charges that have fallen due")
+    rem = sub.add_parser("send-reminders", help="queue and deliver rent arrears and overdue repair emails")
+    rem.add_argument("--as-of", help="pretend today is this date (YYYY-MM-DD), for testing")
     return parser
 
 
@@ -140,6 +143,19 @@ def main(argv: list[str] | None = None) -> int:
             from app.services.leases import generate_rent
 
             print(f"{generate_rent(conn)} new rent charge(s) created.")
+        if args.command == "send-reminders":
+            from datetime import date
+
+            from app.services.notifications import run_reminders
+
+            as_of = date.fromisoformat(args.as_of) if args.as_of else None
+            run = run_reminders(conn, settings, as_of=as_of)
+            print(f"Queued {run.rent_queued} rent reminder(s) and {run.maintenance_queued} repair alert(s). "
+                  f"Delivered {run.sent} via {run.backend}, {run.failed} failed.")
+            for skipped in run.skipped_no_email:
+                print(f"  skipped (no email address): {skipped}")
+            if run.failed:
+                return 1  # non-zero exit so a scheduler can alert you
     finally:
         conn.close()
     return 0

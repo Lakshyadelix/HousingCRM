@@ -1,0 +1,21 @@
+Subject: {% if stage == "final" %}Final reminder{% elif stage == "second" %}Second reminder{% else %}Reminder{% endif %}: {{ balance }} rent overdue for {{ lease.unit_label }}, {{ lease.property_name }}
+Dear {{ tenant.first_name }},
+
+{% if stage == "first" -%}
+This is a friendly reminder that rent for {{ lease.unit_label }}, {{ lease.property_name }} is overdue.
+{%- elif stage == "second" -%}
+Our records show that rent for {{ lease.unit_label }}, {{ lease.property_name }} is still overdue.
+{%- else -%}
+Rent for {{ lease.unit_label }}, {{ lease.property_name }} has now been overdue for more than 30 days.
+Please contact us as soon as possible so we can agree how to clear the balance.
+{%- endif %}
+
+  Balance owed:        {{ balance }}
+  Oldest unpaid since: {{ lease.oldest_unpaid }} ({{ lease.days_overdue }} days ago)
+
+If you have already paid, thank you, and please ignore this message (payments can take a
+day or two to appear). If you are having difficulty paying, please get in touch: we would
+much rather hear from you early.
+
+Kind regards,
+{{ app_name }} lettings team

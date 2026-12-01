@@ -1,5 +1,6 @@
 """Milestone 8 — CSV import/export, backup/restore, logging and the 500 page."""
 
+from tests.conftest import latest_schema_version
 import csv
 import io
 import sqlite3
@@ -91,14 +92,14 @@ def test_backup_restore_round_trip(db, db_path, tmp_path):
     seed(db)
     before = db.execute("SELECT COUNT(*) FROM payments").fetchone()[0]
     backup = backup_database(db_path, tmp_path / "b.db")
-    assert verify_backup(backup) == "002"
+    assert verify_backup(backup) == latest_schema_version()
 
     with db:
         db.execute("DELETE FROM payments")  # disaster strikes
     db.close()
 
     version, safety = restore_database(backup, db_path, tmp_path / "backups")
-    assert version == "002" and safety and safety.exists()
+    assert version == latest_schema_version() and safety and safety.exists()
     conn = sqlite3.connect(db_path)
     assert conn.execute("SELECT COUNT(*) FROM payments").fetchone()[0] == before
     conn.close()

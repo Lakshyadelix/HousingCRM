@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Email #{{ msg.id }}{% endblock %}
+{% block content %}
+<p><a href="/outbox">← Outbox</a></p>
+<h1>{{ msg.subject }}</h1>
+<section class="card">
+  <dl class="details">
+    <dt>To</dt><dd>{{ msg.to_address }}</dd>
+    <dt>Type</dt><dd>{{ msg.kind|label }}</dd>
+    <dt>About</dt><dd>{{ m.entity_link(msg.entity_type, msg.entity_id) }}</dd>
+    <dt>Status</dt><dd>{{ m.badge(msg.status) }} after {{ msg.attempts }} attempt(s){% if msg.sent_at %}, {{ msg.sent_at[:16]|replace('T', ' ') }} UTC{% endif %}</dd>
+    {% if msg.last_error %}<dt>Last error</dt><dd>{{ msg.last_error }}</dd>{% endif %}
+  </dl>
+</section>
+<pre class="email-body">{{ msg.body }}</pre>
+{% endblock %}

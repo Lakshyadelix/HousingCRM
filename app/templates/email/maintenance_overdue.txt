@@ -1,0 +1,15 @@
+Subject: Overdue repair: {{ req.title }} ({{ req.priority }}) at {{ req.unit_label }}, {{ req.property_name }}
+A maintenance request has passed its response deadline.
+
+  Request:     #{{ req.id }} {{ req.title }}
+  Where:       {{ req.unit_label }}, {{ req.property_name }}
+  Priority:    {{ req.priority }}
+  Status:      {{ req.status | replace("_", " ") }}
+  Assigned to: {{ req.assigned_to or "nobody yet" }}
+  Reported:    {{ req.reported_at[:16] | replace("T", " ") }}
+  Due by:      {{ req.due_at[:16] }}
+
+Open it: {{ link }}
+
+You get this once per request each time it becomes overdue.
+-- {{ app_name }}

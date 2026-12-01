@@ -32,6 +32,9 @@ def rebuild_demo_database(settings: Settings) -> None:
     try:
         migrate(conn)
         seed(conn, admin_password=admin_password)
+        from app.services.notifications import run_reminders
+
+        run_reminders(conn, settings)  # so visitors can see example reminder emails in the Outbox
     finally:
         conn.close()
     log.info("Demo mode: database rebuilt with fresh demo data%s",

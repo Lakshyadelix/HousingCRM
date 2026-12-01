@@ -43,6 +43,7 @@ from app.routes.web import dashboard as web_dashboard
 from app.routes.web import data as web_data
 from app.routes.web import leases as web_leases
 from app.routes.web import maintenance as web_maintenance
+from app.routes.web import outbox as web_outbox
 from app.routes.web import properties as web_properties
 from app.routes.web import tenants as web_tenants
 from app.services import audit as audit_service
@@ -50,7 +51,8 @@ from app.web import render
 
 # Routers that require a logged-in user for EVERY route they contain.
 PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases, api_maintenance, api_reports,
-                     web_dashboard, web_tenants, web_properties, web_leases, web_maintenance, web_data, web_audit)
+                     web_dashboard, web_tenants, web_properties, web_leases, web_maintenance, web_data, web_outbox,
+                     web_audit)
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 # Content-Security-Policy: the browser refuses to run any script that isn't from our own
