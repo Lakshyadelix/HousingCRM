@@ -129,3 +129,17 @@ form.inline { display: inline; }
   table { display: block; overflow-x: auto; }
   .details { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------- M6 board */
+.board { display: grid; grid-template-columns: repeat(5, minmax(180px, 1fr)); gap: .75rem; overflow-x: auto; }
+.board-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem; min-height: 120px; }
+.board-col h3 { margin: 0 0 .5rem; font-size: .95rem; display: flex; justify-content: space-between; }
+.ticket { display: flex; flex-direction: column; gap: .25rem; padding: .55rem .6rem; margin-bottom: .5rem;
+          border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 6px;
+          background: var(--bg); color: inherit; text-decoration: none; font-size: .9rem; }
+.ticket:hover { border-color: var(--primary); text-decoration: none; }
+.ticket.is-overdue { border-left-color: var(--danger); }
+.inline-check { display: flex; align-items: center; gap: .35rem; font-weight: 400; }
+.small { font-size: .85rem; }
+.badge-low, .badge-ended, .badge-cancelled { background: var(--border); color: var(--muted); }
+@media (max-width: 900px) { .board { grid-template-columns: repeat(5, 220px); } }

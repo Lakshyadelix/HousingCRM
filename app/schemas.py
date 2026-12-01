@@ -135,6 +135,33 @@ class LeaseEnd(FormModel):
     terminated: bool = False   # False = ended normally, True = terminated early
 
 
+# --------------------------------------------------------------------------- M6
+Category = Literal["plumbing", "electrical", "heating", "appliance", "structural", "pest", "general"]
+Priority = Literal["low", "medium", "high", "emergency"]
+MaintenanceStatus = Literal["open", "assigned", "in_progress", "on_hold", "resolved", "closed", "cancelled"]
+
+
+class MaintenanceIn(FormModel):
+    unit_id: int
+    reported_by_tenant_id: int | None = None
+    title: str = Field(min_length=3, max_length=150)
+    description: str | None = Field(default=None, max_length=4000)
+    category: Category = "general"
+    priority: Priority = "medium"
+    assigned_to: str | None = Field(default=None, max_length=120)
+    cost_minor: int | None = Field(default=None, ge=0)
+
+
+class StatusChange(FormModel):
+    status: MaintenanceStatus
+    note: str | None = Field(default=None, max_length=2000)
+    assigned_to: str | None = Field(default=None, max_length=120)
+
+
+class NoteIn(FormModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
 def parse(model: type[BaseModel], data: dict):
     """Validate a form dict; on failure raise ValidationFailed carrying per-field messages."""
     from app.errors import ValidationFailed

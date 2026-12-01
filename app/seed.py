@@ -7,11 +7,16 @@ Money is in minor units: 125000 = 1,250.00.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 
 def _d(days_from_today: int) -> str:
     return (date.today() + timedelta(days=days_from_today)).isoformat()
+
+
+def _ts(days_ago: int) -> str:
+    """An ISO UTC timestamp `days_ago` days in the past (same format the database uses)."""
+    return (datetime.now(timezone.utc) - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
 PROPERTIES = [
@@ -56,12 +61,16 @@ LEASES = [
 ]
 
 MAINTENANCE = [
-    # unit index, tenant index or None, title, category, priority, status
-    (0, 0, "Kitchen tap dripping", "plumbing", "low", "open"),
-    (1, 1, "Boiler not heating water", "heating", "emergency", "in_progress"),
-    (3, 3, "Bedroom socket sparking", "electrical", "high", "assigned"),
-    (4, 4, "Garden fence panel down", "structural", "medium", "resolved"),
-    (6, None, "Damp patch after roof leak", "structural", "high", "on_hold"),
+    # unit index, tenant index or None, title, category, priority, status,
+    # reported (days ago), resolved (days ago or None), assigned to, cost (minor)
+    (0, 0, "Kitchen tap dripping", "plumbing", "low", "open", 3, None, None, None),
+    (1, 1, "Boiler not heating water", "heating", "emergency", "in_progress", 2, None, "Ace Heating Ltd", None),
+    (3, 3, "Bedroom socket sparking", "electrical", "high", "assigned", 1, None, "Spark Electrical", None),
+    (4, 4, "Garden fence panel down", "structural", "medium", "resolved", 20, 15, "Handy Andy", 18500),
+    (6, None, "Damp patch after roof leak", "structural", "high", "on_hold", 30, None, "Top Roofing", None),
+    (5, 5, "Fridge not cooling", "appliance", "medium", "closed", 45, 41, "Cool Fix", 9000),
+    (7, None, "Mice reported in hallway", "pest", "high", "resolved", 60, 55, "PestAway", 12000),
+    (2, None, "Smoke alarm check before re-letting", "electrical", "medium", "open", 10, None, None, None),
 ]
 
 
@@ -140,13 +149,12 @@ def seed(conn: sqlite3.Connection) -> bool:
                     (lease_id, tenant_ids[t], 1 if position == 0 else 0),
                 )
 
-        for unit, tenant, title, category, priority, status in MAINTENANCE:
+        for unit, tenant, title, category, priority, status, reported, resolved, who, cost in MAINTENANCE:
             conn.execute(
-                "INSERT INTO maintenance_requests "
-                "(unit_id, reported_by_tenant_id, title, category, priority, status) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (unit_ids[unit], tenant_ids[tenant] if tenant is not None else None,
-                 title, category, priority, status),
+                "INSERT INTO maintenance_requests (unit_id, reported_by_tenant_id, title, category, priority, "
+                "status, reported_at, resolved_at, assigned_to, cost_minor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (unit_ids[unit], tenant_ids[tenant] if tenant is not None else None, title, category, priority,
+                 status, _ts(reported), _ts(resolved) if resolved is not None else None, who, cost),
             )
 
     # M5: charge rent from each lease's start to today, then record payments for most of it.

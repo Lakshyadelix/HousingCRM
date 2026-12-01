@@ -18,5 +18,15 @@
   </dl>
 </section>
 {{ m.lease_table(leases, "/leases/new?unit_id=%d" % u.id) }}
+<div class="page-head"><h2>Maintenance</h2>{% if user.can_edit %}<a class="btn small secondary" href="/maintenance/new?unit_id={{ u.id }}">+ Log request</a>{% endif %}</div>
+{% if maintenance %}
+<table class="card">
+  <thead><tr><th>#</th><th>Title</th><th>Priority</th><th>Status</th><th>Reported</th></tr></thead>
+  <tbody>{% for i in maintenance %}
+    <tr{% if i.overdue %} class="overdue"{% endif %}><td>{{ i.id }}</td><td><a href="/maintenance/{{ i.id }}">{{ i.title }}</a></td>
+        <td>{{ m.badge(i.priority) }}</td><td>{{ m.badge(i.status) }}</td><td>{{ i.reported_at[:10] }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p class="empty">No maintenance requests.</p>{% endif %}
 {{ m.history(history) }}
 {% endblock %}

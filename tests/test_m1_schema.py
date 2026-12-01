@@ -105,5 +105,5 @@ def test_seed_loads_demo_data_once(db):
     counts = {t: db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
               for t in ("properties", "units", "tenants", "leases", "lease_tenants", "maintenance_requests")}
     assert counts == {"properties": 3, "units": 8, "tenants": 8, "leases": 5,
-                      "lease_tenants": 6, "maintenance_requests": 5}
+                      "lease_tenants": 6, "maintenance_requests": 8}
     assert seed(db) is False  # second run is a no-op

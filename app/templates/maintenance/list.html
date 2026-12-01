@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Maintenance{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Maintenance</h1>
+  <div class="actions">
+    <a class="btn secondary small" href="?view={{ 'list' if view == 'board' else 'board' }}">{{ 'List view' if view == 'board' else 'Board view' }}</a>
+    {% if user.can_edit %}<a class="btn" href="/maintenance/new">+ Log request</a>{% endif %}
+  </div>
+</div>
+
+<form class="filters" method="get" action="/maintenance">
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search title, details, contractor…" aria-label="Search requests">
+  {% if view == 'list' %}
+  <select name="status" aria-label="Status">
+    <option value="">All statuses</option>
+    <option value="active"{% if status == 'active' %} selected{% endif %}>Active (not resolved)</option>
+    {% for s in statuses %}<option value="{{ s }}"{% if s == status %} selected{% endif %}>{{ s|label }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <select name="priority" aria-label="Priority">
+    <option value="">Any priority</option>
+    {% for p in priorities %}<option value="{{ p }}"{% if p == priority %} selected{% endif %}>{{ p|label }}</option>{% endfor %}
+  </select>
+  <select name="category" aria-label="Category">
+    <option value="">Any category</option>
+    {% for c in categories %}<option value="{{ c }}"{% if c == category %} selected{% endif %}>{{ c|label }}</option>{% endfor %}
+  </select>
+  <select name="property_id" aria-label="Property">
+    <option value="">All properties</option>
+    {% for p in properties %}<option value="{{ p.id }}"{% if p.id|string == property_id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+  </select>
+  <label class="inline-check"><input type="checkbox" name="overdue" value="1"{% if overdue == '1' %} checked{% endif %}> Overdue only</label>
+  <button type="submit" class="btn secondary">Filter</button>
+</form>
+<p class="muted small">SLA targets: {% for p, h in sla.items() %}{{ p|label }} {{ h }}h{{ ', ' if not loop.last }}{% endfor %}. Overdue requests are flagged red.</p>
+
+{% if view == 'board' %}
+<div class="board">
+  {% for col, items in columns.items() %}
+  <section class="board-col">
+    <h3>{{ col|label }} <span class="muted">{{ items|length }}</span></h3>
+    {% for i in items %}
+    <a class="ticket{% if i.overdue %} is-overdue{% endif %}" href="/maintenance/{{ i.id }}">
+      <strong>{{ i.title }}</strong>
+      <span class="muted">{{ i.property_name }} — {{ i.unit_label }}</span>
+      <span>{{ m.badge(i.priority) }} {% if i.overdue %}{{ m.badge('overdue') }}{% endif %}</span>
+      {% if i.assigned_to %}<span class="muted">→ {{ i.assigned_to }}</span>{% endif %}
+    </a>
+    {% else %}
+    <p class="empty small">Nothing here.</p>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+{% if page.items %}
+<table>
+  <thead><tr><th>#</th><th>Title</th><th>Unit</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Reported</th><th>SLA due</th></tr></thead>
+  <tbody>
+  {% for i in page.items %}
+    <tr{% if i.overdue %} class="overdue"{% endif %}>
+      <td>{{ i.id }}</td>
+      <td><a href="/maintenance/{{ i.id }}">{{ i.title }}</a></td>
+      <td>{{ i.property_name }} — {{ i.unit_label }}</td>
+      <td>{{ m.badge(i.priority) }}</td>
+      <td>{{ m.badge(i.status) }}</td>
+      <td>{{ i.assigned_to or '—' }}</td>
+      <td>{{ i.reported_at[:10] }}</td>
+      <td>{{ i.due_at[:16] }}{% if i.overdue %} {{ m.badge('overdue') }}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No requests match.</p>
+{% endif %}
+{{ m.pager(page, request) }}
+{% endif %}
+{% endblock %}

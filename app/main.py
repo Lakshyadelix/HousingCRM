@@ -31,19 +31,21 @@ from fastapi.responses import PlainTextResponse
 from app.deps import DB, current_user_optional, require_user
 from app.errors import AppError, NotAuthenticated
 from app.routes.api import leases as api_leases
+from app.routes.api import maintenance as api_maintenance
 from app.routes.api import properties as api_properties
 from app.routes.api import tenants as api_tenants
 from app.routes.web import audit as web_audit
 from app.routes.web import auth as web_auth
 from app.routes.web import leases as web_leases
+from app.routes.web import maintenance as web_maintenance
 from app.routes.web import properties as web_properties
 from app.routes.web import tenants as web_tenants
 from app.services import audit as audit_service
 from app.web import render
 
 # Routers that require a logged-in user for EVERY route they contain.
-PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases,
-                     web_tenants, web_properties, web_leases, web_audit)
+PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases, api_maintenance,
+                     web_tenants, web_properties, web_leases, web_maintenance, web_audit)
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")

@@ -12,7 +12,7 @@ EXPECTED_TABLES = {
 
 def test_fresh_database_gets_every_table(db):
     assert EXPECTED_TABLES <= set(table_names(db))
-    assert current_schema_version(db) == "001"
+    assert current_schema_version(db) == "002"
 
 
 def test_migrate_is_idempotent(db):

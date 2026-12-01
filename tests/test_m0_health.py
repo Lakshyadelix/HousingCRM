@@ -10,7 +10,7 @@ def test_health_reports_ok_and_schema_version(client):
     assert body["status"] == "ok"
     assert body["app"] == "HousingCRM"
     assert body["version"] == __version__
-    assert body["schema_version"] == "001"
+    assert body["schema_version"] == "002"
 
 
 def test_home_page_is_html(client):

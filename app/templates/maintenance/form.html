@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ 'Edit request' if item else 'Log maintenance request' }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/maintenance">Maintenance</a>{% if item %} / <a href="/maintenance/{{ item.id }}">#{{ item.id }}</a>{% endif %}</p>
+<h1>{{ 'Edit request #%d' % item.id if item else 'Log maintenance request' }}</h1>
+{{ m.error_summary(errors) }}
+<form method="post" class="card form-grid" novalidate>
+  <div class="field{% if errors.get('unit_id') %} has-error{% endif %}">
+    <label for="f-unit_id">Unit <span class="req">*</span></label>
+    <select id="f-unit_id" name="unit_id" required>
+      <option value="">Choose a unit…</option>
+      {% for u in units %}<option value="{{ u.id }}"{% if f.get('unit_id')|string == u.id|string %} selected{% endif %}>{{ u.name }}</option>{% endfor %}
+    </select>
+    {% if errors.get('unit_id') %}<small class="error">{{ errors['unit_id'] }}</small>{% endif %}
+  </div>
+  <div class="field{% if errors.get('reported_by_tenant_id') %} has-error{% endif %}">
+    <label for="f-tenant">Reported by</label>
+    <select id="f-tenant" name="reported_by_tenant_id">
+      <option value="">Staff / inspection</option>
+      {% for t in tenants %}<option value="{{ t.id }}"{% if f.get('reported_by_tenant_id')|string == t.id|string %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    </select>
+  </div>
+  {{ m.input("title", "Title", f, errors, required=true, placeholder="e.g. Kitchen tap dripping") }}
+  <div class="field">
+    <label for="f-category">Category</label>
+    <select id="f-category" name="category">{% for c in categories %}<option value="{{ c }}"{% if f.get('category') == c %} selected{% endif %}>{{ c|label }}</option>{% endfor %}</select>
+  </div>
+  <div class="field">
+    <label for="f-priority">Priority</label>
+    <select id="f-priority" name="priority">{% for p in priorities %}<option value="{{ p }}"{% if f.get('priority') == p %} selected{% endif %}>{{ p|label }} — fix within {{ sla[p] }}h</option>{% endfor %}</select>
+  </div>
+  {{ m.input("assigned_to", "Assigned to", f, errors, placeholder="Contractor or staff name", help="Filling this in on a new request marks it as assigned") }}
+  {{ m.input("cost", "Cost", f, errors, placeholder="0.00", help="Optional; fill in once known") }}
+  {{ m.textarea("description", "Details", f, errors, rows=4) }}
+  <div class="form-actions">
+    <button type="submit" class="btn">Save</button>
+    <a href="{{ '/maintenance/%d' % item.id if item else '/maintenance' }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}#{{ item.id }} {{ item.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/maintenance">Maintenance</a> / #{{ item.id }}</p>
+<div class="page-head">
+  <h1>{{ item.title }} {{ m.badge(item.status) }} {{ m.badge(item.priority) }}{% if item.overdue %} {{ m.badge('overdue') }}{% endif %}</h1>
+  <div class="actions">{% if user.can_edit and item.status not in ('closed', 'cancelled') %}
+    <a class="btn secondary" href="/maintenance/{{ item.id }}/edit">Edit details</a>
+  {% endif %}</div>
+</div>
+
+<div class="grid-2">
+<section class="card">
+  <dl class="details">
+    <dt>Unit</dt><dd><a href="/units/{{ item.unit_id }}">{{ item.property_name }} — {{ item.unit_label }}</a></dd>
+    <dt>Reported by</dt><dd>{% if item.reported_by_tenant_id %}<a href="/tenants/{{ item.reported_by_tenant_id }}">{{ item.tenant_name }}</a>{% else %}Staff / inspection{% endif %}</dd>
+    <dt>Category</dt><dd>{{ item.category|label }}</dd>
+    <dt>Reported</dt><dd>{{ item.reported_at[:16]|replace('T', ' ') }} UTC</dd>
+    <dt>SLA due</dt><dd>{{ item.due_at[:16] }} UTC <small class="muted">({{ item.priority }}: {{ sla[item.priority] }}h)</small></dd>
+    <dt>Resolved</dt><dd>{{ item.resolved_at[:16]|replace('T', ' ') ~ ' UTC' if item.resolved_at else '—' }}</dd>
+    <dt>Assigned to</dt><dd>{{ item.assigned_to or '—' }}</dd>
+    <dt>Cost</dt><dd>{{ item.cost_minor|money if item.cost_minor is not none else '—' }}</dd>
+    <dt>Details</dt><dd class="pre">{{ item.description or '—' }}</dd>
+  </dl>
+</section>
+
+<section class="card">
+  {% if user.can_edit and item.next_statuses %}
+  <h2>Move to…</h2>
+  <form method="post" action="/maintenance/{{ item.id }}/status" class="form-grid">
+    <div class="field"><label for="s-status">New status</label>
+      <select id="s-status" name="status">{% for s in item.next_statuses %}<option value="{{ s }}">{{ s|label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="s-assigned">Assigned to</label>
+      <input id="s-assigned" name="assigned_to" value="{{ item.assigned_to or '' }}" placeholder="needed for Assigned"></div>
+    <div class="field wide"><label for="s-note">Note (optional)</label><input id="s-note" name="note" placeholder="e.g. Parts ordered, back Thursday"></div>
+    <div class="form-actions"><button type="submit" class="btn">Update status</button></div>
+  </form>
+  <p class="muted small">Only moves allowed by the workflow are offered. Resolving stops the SLA clock.</p>
+  {% elif not item.next_statuses %}
+  <p class="muted">This request is {{ item.status|label|lower }} — no further changes.</p>
+  {% endif %}
+</section>
+</div>
+
+<h2 id="notes">Work log</h2>
+<ul class="timeline card">
+  {% for n in notes %}
+  <li><div class="meta">{{ n.created_at[:16]|replace('T', ' ') }} UTC · {{ n.user_name or 'System' }}</div>{{ n.body }}</li>
+  {% else %}
+  <li class="empty">No notes yet.</li>
+  {% endfor %}
+</ul>
+{% if user.can_edit %}
+<form method="post" action="/maintenance/{{ item.id }}/notes" class="filters">
+  <input name="body" placeholder="Add a note…" aria-label="Note" required style="flex:1">
+  <button type="submit" class="btn secondary">Add note</button>
+</form>
+{% endif %}
+{{ m.history(history) }}
+{% endblock %}
