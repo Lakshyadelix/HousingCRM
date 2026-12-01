@@ -67,7 +67,11 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         for suffix in ("", "-journal", "-wal", "-shm"):
             settings.db_path.with_name(settings.db_path.name + suffix).unlink(missing_ok=True)
-        print(f"Deleted {settings.db_path}")
+        if settings.upload_dir.exists():
+            import shutil
+
+            shutil.rmtree(settings.upload_dir)
+        print(f"Deleted {settings.db_path} and its uploaded files")
 
     if args.command == "backup":
         from app.backup import BackupError, backup_database, default_backup_path
@@ -78,6 +82,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: {exc}")
             return 1
         print(f"Backup written to {dest} ({dest.stat().st_size:,} bytes)")
+        from app.backup import backup_files
+
+        files = backup_files(settings.upload_dir, dest)
+        if files:
+            print(f"Uploaded documents copied to {files}")
         return 0
 
     if args.command == "restore":
@@ -93,6 +102,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if safety:
             print(f"Previous database saved to {safety}")
+        from app.backup import restore_files
+
+        if restore_files(Path(args.file), settings.upload_dir, safety):
+            print("Uploaded documents restored from the backup's -files folder.")
         print(f"Restored {args.file} (schema {version}). Restart the web server to be safe.")
 
     conn = connect(settings.db_path)
@@ -101,7 +114,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("migrate", "seed", "reset"):
             print(f"Migrations applied: {', '.join(ran) if ran else 'none (already up to date)'}")
         if args.command in ("seed", "reset"):
-            print("Demo data loaded." if seed(conn) else "Database already has data; seed skipped.")
+            loaded = seed(conn, upload_dir=settings.upload_dir)
+            print("Demo data loaded." if loaded else "Database already has data; seed skipped.")
         if args.command == "status":
             print(f"Database:       {settings.db_path}")
             print(f"Schema version: {current_schema_version(conn) or 'empty'}")

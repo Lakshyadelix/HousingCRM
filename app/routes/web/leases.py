@@ -17,6 +17,7 @@ from app.repositories import tenants as tenant_repo
 from app.repositories import units as unit_repo
 from app.schemas import LeaseEnd, LeaseIn, PaymentIn, parse
 from app.services import leases as svc
+from app.routes.web.documents_context import doc_context
 from app.web import form_dict, redirect, render
 
 router = APIRouter(include_in_schema=False)
@@ -86,6 +87,7 @@ def lease_detail(request: Request, lease_id: int, conn: DB):
                   statement=svc.statement(conn, lease_id), payments=rent_repo.payments(conn, lease_id),
                   history=audit_repo.for_entity(conn, "lease", lease_id), methods=METHODS,
                   emails=outbox_repo.for_entity(conn, "lease", lease_id),
+                  **doc_context(request, conn, "lease", lease_id),
                   today=date.today().isoformat())
 
 

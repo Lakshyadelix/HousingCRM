@@ -113,8 +113,9 @@ def seed_users(conn: sqlite3.Connection, admin_password: str | None = None) -> i
     return created
 
 
-def seed(conn: sqlite3.Connection, admin_password: str | None = None) -> bool:
-    """Insert demo data. Returns False (and does nothing) if data already exists."""
+def seed(conn: sqlite3.Connection, admin_password: str | None = None, upload_dir=None) -> bool:
+    """Insert demo data. Returns False (and does nothing) if data already exists.
+    With upload_dir, sample documents (a lease PDF and a repair photo) are attached too."""
     seed_users(conn, admin_password)
     if conn.execute("SELECT COUNT(*) FROM properties").fetchone()[0]:
         return False
@@ -186,4 +187,27 @@ def seed(conn: sqlite3.Connection, admin_password: str | None = None) -> bool:
             if part and unpaid:
                 conn.execute("INSERT INTO payments (lease_id, paid_on, amount_minor, method, reference) "
                              "VALUES (?, ?, ?, 'card', 'part payment')", (lease_id, date.today().isoformat(), part))
+    if upload_dir is not None:
+        seed_documents(conn, upload_dir)
     return True
+
+
+def seed_documents(conn: sqlite3.Connection, upload_dir) -> None:
+    """Attach generated sample files through the real document service (validation, audit and all)."""
+    import io
+
+    from pathlib import Path
+
+    from app.sample_files import sample_pdf, sample_png
+    from app.services.documents import save_upload
+
+    lease_id = conn.execute("SELECT lease_id FROM lease_tenants lt JOIN tenants t ON t.id = lt.tenant_id "
+                            "WHERE t.email = 'amara.okafor@example.com'").fetchone()[0]
+    damp_id = conn.execute("SELECT id FROM maintenance_requests WHERE title LIKE 'Damp patch%'").fetchone()[0]
+    pdf = sample_pdf("Assured shorthold tenancy agreement (DEMO)", [
+        "Property: Riverside Court, Flat 1, 12 Wharf Road, Manchester M3 4AB",
+        "Tenant: Amara Okafor        Rent: GBP 950.00 per month, due monthly",
+        "This is a generated sample document for the HousingCRM demo.",
+        "It is not a real contract."])
+    save_upload(conn, Path(upload_dir), 10, "lease", lease_id, "tenancy-agreement-amara-okafor.pdf", io.BytesIO(pdf))
+    save_upload(conn, Path(upload_dir), 10, "maintenance", damp_id, "damp-patch-photo.png", io.BytesIO(sample_png()))

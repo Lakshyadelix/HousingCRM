@@ -10,6 +10,7 @@ from app.schemas import TenantIn, parse
 from app.repositories import audit as audit_repo
 from app.repositories import leases as lease_repo
 from app.services import tenants as svc
+from app.routes.web.documents_context import doc_context
 from app.web import form_dict, redirect, render
 
 router = APIRouter(include_in_schema=False)
@@ -44,7 +45,8 @@ def tenant_detail(request: Request, tenant_id: int, conn: DB):
     tenant = svc.get_tenant(conn, tenant_id)
     return render(request, "tenants/detail.html", t=tenant,
                   history=audit_repo.for_entity(conn, "tenant", tenant_id),
-                  leases=lease_repo.for_tenant(conn, tenant_id))
+                  leases=lease_repo.for_tenant(conn, tenant_id),
+                  **doc_context(request, conn, "tenant", tenant_id))
 
 
 @router.get("/tenants/{tenant_id}/edit")

@@ -27,6 +27,9 @@ dev database, a test database, or a production one without edits.
     HOUSINGCRM_EMAIL_FROM     sender address (default: HousingCRM <no-reply@example.com>)
     HOUSINGCRM_SMTP_HOST / _PORT (587) / _USER / _PASSWORD   mail server for the smtp backend (STARTTLS)
 
+  Documents (M11):
+    HOUSINGCRM_MAX_UPLOAD_MB  largest file accepted (default: 10). Files go in <db folder>/uploads
+
     HOUSINGCRM_ADMIN_PASSWORD password for the seeded admin account. In production it's never
                               the published demo one; if unset, admin gets a random password nobody knows
 """
@@ -59,6 +62,7 @@ class Settings:
     smtp_port: int = 587
     smtp_user: str | None = None
     smtp_password: str | None = None
+    max_upload_mb: int = 10
 
     @property
     def is_production(self) -> bool:
@@ -67,6 +71,10 @@ class Settings:
     @property
     def backup_dir(self) -> Path:
         return self.db_path.parent / "backups"
+
+    @property
+    def upload_dir(self) -> Path:
+        return self.db_path.parent / "uploads"
 
 
 def _secret_key(data_dir: Path) -> str:
@@ -114,4 +122,5 @@ def load_settings() -> Settings:
         smtp_port=int(os.environ.get("HOUSINGCRM_SMTP_PORT", "587")),
         smtp_user=os.environ.get("HOUSINGCRM_SMTP_USER") or None,
         smtp_password=os.environ.get("HOUSINGCRM_SMTP_PASSWORD") or None,
+        max_upload_mb=int(os.environ.get("HOUSINGCRM_MAX_UPLOAD_MB", "10")),
     )

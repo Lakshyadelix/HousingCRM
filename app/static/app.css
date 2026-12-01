@@ -157,3 +157,13 @@ form.inline { display: inline; }
 .badge-failed { background: var(--danger-bg); color: var(--danger); }
 .email-body { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
               padding: 1rem 1.2rem; font: .92rem/1.5 ui-monospace, Consolas, monospace; max-width: 80ch; }
+
+/* M11 documents */
+.doc-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.doc { display: flex; align-items: center; gap: .8rem; background: var(--surface); border: 1px solid var(--border);
+       border-radius: 8px; padding: .5rem .8rem; }
+.doc-thumb { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; display: block; }
+.doc-icon { width: 64px; height: 48px; display: grid; place-items: center; border-radius: 4px; font-weight: 700;
+            font-size: .8rem; background: var(--danger-bg); color: var(--danger); }
+.doc-meta { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.upload-form { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: 1rem; }

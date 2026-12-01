@@ -15,6 +15,7 @@ from app.repositories import tenants as tenant_repo
 from app.repositories import units as unit_repo
 from app.schemas import MaintenanceIn, NoteIn, StatusChange, parse
 from app.services import maintenance as svc
+from app.routes.web.documents_context import doc_context
 from app.web import form_dict, int_or_none, redirect, render
 
 router = APIRouter(include_in_schema=False)
@@ -76,7 +77,8 @@ def request_detail(request: Request, request_id: int, conn: DB):
     item = svc.get_request(conn, request_id)
     return render(request, "maintenance/detail.html", item=item, notes=repo.notes(conn, request_id),
                   history=audit_repo.for_entity(conn, "maintenance", request_id), sla=svc.SLA_HOURS,
-                  emails=outbox_repo.for_entity(conn, "maintenance", request_id))
+                  emails=outbox_repo.for_entity(conn, "maintenance", request_id),
+                  **doc_context(request, conn, "maintenance", request_id))
 
 
 @router.get("/maintenance/{request_id}/edit")

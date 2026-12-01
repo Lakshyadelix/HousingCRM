@@ -31,7 +31,7 @@ def rebuild_demo_database(settings: Settings) -> None:
     conn = connect(settings.db_path)
     try:
         migrate(conn)
-        seed(conn, admin_password=admin_password)
+        seed(conn, admin_password=admin_password, upload_dir=settings.upload_dir)
         from app.services.notifications import run_reminders
 
         run_reminders(conn, settings)  # so visitors can see example reminder emails in the Outbox

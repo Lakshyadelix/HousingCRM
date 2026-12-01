@@ -76,3 +76,40 @@ def restore_database(backup_path: Path, db_path: Path, backup_dir: Path) -> tupl
         dst.close()
         src.close()
     return version, safety
+
+
+# ------------------------------------------------------------------ uploaded files (M11)
+# Documents live on disk, not inside the .db, so a backup copies them to a sibling folder:
+#   housingcrm-backup-20261201-0900.db   +   housingcrm-backup-20261201-0900-files/
+def files_dir_for(backup_path: Path) -> Path:
+    backup_path = Path(backup_path)
+    return backup_path.with_name(backup_path.stem + "-files")
+
+
+def backup_files(upload_dir: Path, backup_path: Path) -> Path | None:
+    import shutil
+
+    if not Path(upload_dir).is_dir():
+        return None
+    dest = files_dir_for(backup_path)
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(upload_dir, dest)
+    return dest
+
+
+def restore_files(backup_path: Path, upload_dir: Path, safety_backup: Path | None) -> bool:
+    """Replace the uploads folder with the backup's copy (keeping the current one beside the safety backup)."""
+    import shutil
+
+    source = files_dir_for(backup_path)
+    if not source.is_dir():
+        return False
+    upload_dir = Path(upload_dir)
+    if upload_dir.exists():
+        if safety_backup:
+            shutil.copytree(upload_dir, files_dir_for(safety_backup), dirs_exist_ok=True)
+        shutil.rmtree(upload_dir)
+    shutil.copytree(source, upload_dir)
+    return True
+

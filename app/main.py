@@ -41,6 +41,7 @@ from app.routes.web import audit as web_audit
 from app.routes.web import auth as web_auth
 from app.routes.web import dashboard as web_dashboard
 from app.routes.web import data as web_data
+from app.routes.web import documents as web_documents
 from app.routes.web import leases as web_leases
 from app.routes.web import maintenance as web_maintenance
 from app.routes.web import outbox as web_outbox
@@ -51,7 +52,7 @@ from app.web import render
 
 # Routers that require a logged-in user for EVERY route they contain.
 PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases, api_maintenance, api_reports,
-                     web_dashboard, web_tenants, web_properties, web_leases, web_maintenance, web_data, web_outbox,
+                     web_dashboard, web_tenants, web_properties, web_leases, web_maintenance, web_data, web_outbox, web_documents,
                      web_audit)
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 

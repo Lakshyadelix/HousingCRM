@@ -75,6 +75,7 @@
 {% else %}
 <p class="empty">No charges or payments yet.</p>
 {% endif %}
+{{ m.documents(documents, 'lease', lease.id, can_change_docs) }}
 {{ m.emails(emails) }}
 {{ m.history(history) }}
 {% endblock %}

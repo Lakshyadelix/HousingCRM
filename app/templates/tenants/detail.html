@@ -25,5 +25,6 @@
   </dl>
 </section>
 {{ m.lease_table(leases, "/leases/new?tenant_id=%d" % t.id) }}
+{{ m.documents(documents, 'tenant', t.id, can_change_docs) }}
 {{ m.history(history) }}
 {% endblock %}

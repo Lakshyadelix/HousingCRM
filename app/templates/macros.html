@@ -109,6 +109,37 @@
 {% else %}<p class="empty">No leases yet.</p>{% endif %}
 {%- endmacro %}
 
+{% macro documents(docs, entity_type, entity_id, can_change) -%}
+<h2>Documents</h2>
+{% if docs %}
+<ul class="doc-list">
+  {% for d in docs %}
+  <li class="doc">
+    {% if d.content_type.startswith('image/') %}
+      <a href="/documents/{{ d.id }}"><img src="/documents/{{ d.id }}" alt="{{ d.original_name }}" class="doc-thumb" loading="lazy"></a>
+    {% else %}<span class="doc-icon" aria-hidden="true">PDF</span>{% endif %}
+    <div class="doc-meta">
+      <a href="/documents/{{ d.id }}?download=1">{{ d.original_name }}</a>
+      <small class="muted">{{ (d.size_bytes / 1024)|round(0)|int }} KB &middot; {{ d.uploaded_by_name or 'System' }} &middot; {{ d.uploaded_at[:10] }}</small>
+    </div>
+    {% if can_change %}{{ confirm_button("/documents/" ~ d.id ~ "/delete", "Delete", "Delete " ~ d.original_name ~ "?", "btn small danger") }}{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="empty">No documents yet.</p>{% endif %}
+{% if can_change %}
+<form method="post" action="/documents/upload" enctype="multipart/form-data" class="card upload-form">
+  <input type="hidden" name="entity_type" value="{{ entity_type }}">
+  <input type="hidden" name="entity_id" value="{{ entity_id }}">
+  <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" required aria-label="File to upload">
+  <button type="submit" class="btn small">Upload</button>
+  <small class="muted">PDF, PNG, JPEG or WebP, up to {{ settings.max_upload_mb }} MB.</small>
+</form>
+{% elif user.can_edit and settings.demo_mode %}
+<p class="muted"><small>Uploading is switched off in the public demo.</small></p>
+{% endif %}
+{%- endmacro %}
+
 {% macro emails(items) -%}
 {% if user.can_edit %}
 <h2>Emails</h2>
