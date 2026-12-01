@@ -1,5 +1,7 @@
 # Deploying HousingCRM (free public demo)
 
+> **Deployed 2026-12-01:** <https://housingcrm-demo.onrender.com>, from GitHub repo [Lakshyadelix/HousingCRM](https://github.com/Lakshyadelix/HousingCRM) (branch `main`) via the Render Blueprint. Every push to `main` redeploys it. The admin password lives only in the service's Environment settings on Render.
+
 ## How it works
 
 ```mermaid

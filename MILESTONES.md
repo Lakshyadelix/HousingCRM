@@ -16,7 +16,7 @@ check you can do in the browser. A milestone is done only when its automated tes
 | M6 | Maintenance requests | Workflows / state machines, assignment, SLAs | ✅ Built (2026-12-01), awaiting your manual check |
 | M7 | Reporting dashboard | SQL aggregation, KPIs, charts | ✅ Built (2026-12-01), awaiting your manual check |
 | M8 | Import/export, backups & v1.0 | Data portability, operations, release | ✅ Built (2026-12-01), awaiting your manual check |
-| M9 | Hosting (free public demo) | Production config, secrets, security headers, reverse proxies, deploys | ✅ Code ready (2026-12-01); you create the GitHub/Render accounts |
+| M9 | Hosting (free public demo) | Production config, secrets, security headers, reverse proxies, deploys | ✅ Live (2026-12-01) at https://housingcrm-demo.onrender.com |
 | M10 | Email reminders | Transactional outbox, idempotent jobs, retries | ✅ Built (2026-12-01), awaiting your manual check |
 | M11 | Document uploads | File storage, upload attacks, safe downloads | ✅ Built (2026-12-01), awaiting your manual check |
 | M12 | Tenant portal | Multi-tenant data scoping, IDOR, invitations, table rebuilds | ✅ Built (2026-12-01), awaiting your manual check |

@@ -6,6 +6,7 @@ an audit log and a reporting dashboard, plus email reminders, document uploads a
 It can be hosted for free as a public demo.
 
 > **Current version:** 1.1.0 · **Milestones done:** M0–M12 (see [MILESTONES.md](MILESTONES.md))
+> **Live demo:** <https://housingcrm-demo.onrender.com> (free tier: the first visit after 15 idle minutes takes about a minute to wake up; data resets on restart)
 > **Concepts explained:** [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) · **Manual test plan:** [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) · **Hosting:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ---
