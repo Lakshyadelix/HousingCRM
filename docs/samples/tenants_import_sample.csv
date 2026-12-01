@@ -1,0 +1,8 @@
+first_name,last_name,email,phone,date_of_birth,emergency_contact,status,notes
+Zoë,Quinn,zoe.quinn@example.com,07700 900201,1994-03-12,Sam Quinn 07700 900301,prospect,Viewing booked
+,Nofirst,nofirst@example.com,,,,prospect,Line 3: first name missing - should be rejected
+Yusuf,Ali,not-an-email,07700 900203,,,prospect,Line 4: bad email - should be rejected
+Ines,Moreau,ines.moreau@example.com,07700 900204,not-a-date,,prospect,Line 5: bad date - should be rejected
+Kofi,Mensah,kofi.mensah@example.com,07700 900205,1988-11-02,,active,
+Amara,Duplicate,amara.okafor@example.com,,,,prospect,Line 7: email already used by a demo tenant - should be rejected
+Lena,Fischer,,07700 900207,,,former,No email is fine

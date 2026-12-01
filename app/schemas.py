@@ -21,6 +21,7 @@ PATTERN_MESSAGES = {
     "phone": "Use 6–20 digits, spaces, +, - or brackets.",
     "postcode": "Enter a valid postcode (2–10 letters/numbers).",
 }
+DATE_ERROR_TYPES = {"date_parsing", "date_from_datetime_parsing", "date_from_datetime_inexact", "date_type"}
 
 
 class FormModel(BaseModel):
@@ -181,6 +182,8 @@ def field_errors(exc: ValidationError) -> dict[str, str]:
             message = "This field is required."
         elif err["type"] == "string_pattern_mismatch":
             message = PATTERN_MESSAGES.get(field, "Invalid format.")
+        elif err["type"] in DATE_ERROR_TYPES:
+            message = "Enter a date as YYYY-MM-DD, like 2026-01-31."
         else:
             message = err["msg"]
         out.setdefault(field, message)

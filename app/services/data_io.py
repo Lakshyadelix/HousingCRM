@@ -33,6 +33,9 @@ IMPORTERS = {
         "save": tenant_svc.create_tenant,
         "columns": ["first_name", "last_name", "email", "phone", "date_of_birth", "emergency_contact", "status", "notes"],
         "required": ["first_name", "last_name"],
+        # Checked up front so a dry run reports duplicates too (the database would reject them on save).
+        "unique": ("email", "SELECT 1 FROM tenants WHERE email = ? COLLATE NOCASE",
+                   "Another tenant already uses this email address."),
     },
     "properties": {
         "model": PropertyIn,
@@ -71,6 +74,7 @@ def import_csv(conn: sqlite3.Connection, kind: str, text: str, actor=None, dry_r
         result.errors.append({"line": 1, "errors": {"header": f"Missing column(s): {', '.join(missing)}"}})
         return result
     reader.fieldnames = headers
+    seen: set[str] = set()   # unique values earlier in this file
 
     for line, row in enumerate(reader, start=2):  # line 1 is the header
         if result.total >= MAX_IMPORT_ROWS:
@@ -82,12 +86,29 @@ def import_csv(conn: sqlite3.Connection, kind: str, text: str, actor=None, dry_r
         result.total += 1
         try:
             model = parse(spec["model"], data)
+            _check_unique(conn, spec, model, seen)
             if not dry_run:
                 spec["save"](conn, model, actor=actor)
             result.created += 1
         except AppError as exc:
             result.errors.append({"line": line, "errors": exc.field_errors or {"row": exc.message}})
     return result
+
+
+def _check_unique(conn: sqlite3.Connection, spec: dict, model, seen: set[str]) -> None:
+    """Reject a value already in the database or earlier in the same file."""
+    from app.errors import ValidationFailed
+
+    if "unique" not in spec:
+        return
+    column, sql, message = spec["unique"]
+    value = getattr(model, column)
+    if not value:
+        return
+    key = value.lower()
+    if key in seen or base.scalar(conn, sql, (value,)):
+        raise ValidationFailed(message, {column: message})
+    seen.add(key)
 
 
 # ------------------------------------------------------------------ export

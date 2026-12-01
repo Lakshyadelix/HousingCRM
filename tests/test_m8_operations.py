@@ -149,3 +149,15 @@ def test_requests_are_logged(client, caplog):
     caplog.set_level("INFO", logger="housingcrm")
     client.get("/dashboard")
     assert any("GET /dashboard -> 200" in r.getMessage() for r in caplog.records)
+
+
+def test_dry_run_catches_duplicate_emails_and_bad_dates(db):
+    import_csv(db, "tenants", "first_name,last_name,email\nAnn,Lee,ann@example.com\n")
+    text = ("first_name,last_name,email,date_of_birth\n"
+            "Bob,Ray,ANN@example.com,\n"         # line 2: already in the database (case-insensitive)
+            "Cat,Fox,cat@example.com,\n"
+            "Dan,Fox,cat@example.com,\n"          # line 4: repeats line 3
+            "Eve,Moss,,31/01/1990\n")             # line 5: wrong date format
+    result = import_csv(db, "tenants", text, dry_run=True)
+    assert result.created == 1 and [e["line"] for e in result.errors] == [2, 4, 5]
+    assert "YYYY-MM-DD" in result.errors[2]["errors"]["date_of_birth"]
