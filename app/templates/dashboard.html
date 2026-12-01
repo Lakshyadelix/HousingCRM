@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Dashboard{% endblock %}
+{% block head %}
+{# Chart.js draws the charts in the browser from the numbers we embed below. #}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Dashboard</h1>
+  <form method="get" class="filters" style="margin:0">
+    <select name="property_id" aria-label="Property" onchange="this.form.submit()">
+      <option value="">All properties</option>
+      {% for p in properties %}<option value="{{ p.id }}"{% if p.id|string == property_id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit" class="btn secondary">Apply</button></noscript>
+  </form>
+</div>
+
+{% set o = d.occupancy %}{% set c = d.collection_90d %}{% set mt = d.maintenance %}
+<div class="kpis">
+  <div class="kpi"><div class="value">{{ o.rate }}%</div><div class="label">Occupancy · {{ o.occupied }} of {{ o.total - o.unavailable }} lettable units</div></div>
+  <div class="kpi"><div class="value">{{ d.rent_roll_minor|money }}</div><div class="label">Monthly rent roll (active leases)</div></div>
+  <div class="kpi{% if d.arrears_minor > 0 %} bad{% endif %}"><a href="/rent" class="value" style="display:block;color:inherit">{{ d.arrears_minor|money }}</a><div class="label">Arrears owed</div></div>
+  <div class="kpi{% if c.rate < 90 %} bad{% endif %}"><div class="value">{{ c.rate }}%</div><div class="label">Collected, last 90 days ({{ c.paid_minor|money }} of {{ c.due_minor|money }})</div></div>
+  <div class="kpi{% if mt.overdue %} bad{% endif %}"><a href="/maintenance" class="value" style="display:block;color:inherit">{{ mt.open }}</a><div class="label">Open maintenance · {{ mt.overdue }} overdue</div></div>
+  <div class="kpi"><div class="value">{{ '%sh' % mt.avg_resolution_hours if mt.avg_resolution_hours is not none else '—' }}</div><div class="label">Average time to resolve</div></div>
+</div>
+
+<div class="grid-2">
+  <section class="card"><h2>Rent charged vs collected (12 months)</h2><div class="chart-box"><canvas id="chart-rent"></canvas></div></section>
+  <section class="card"><h2>Arrears by age</h2><div class="chart-box"><canvas id="chart-aging"></canvas></div></section>
+  <section class="card"><h2>Maintenance by status</h2><div class="chart-box"><canvas id="chart-status"></canvas></div></section>
+  <section class="card"><h2>Maintenance by category (12 months)</h2><div class="chart-box"><canvas id="chart-category"></canvas></div></section>
+</div>
+
+<h2>Leases ending in the next 60 days</h2>
+{% if d.expiring_leases %}
+<table class="card">
+  <thead><tr><th>Lease</th><th>Tenants</th><th>Ends</th><th class="num">Days left</th></tr></thead>
+  <tbody>{% for l in d.expiring_leases %}
+    <tr{% if l.days_left <= 14 %} class="overdue"{% endif %}><td><a href="/leases/{{ l.id }}">{{ l.property_name }} — {{ l.unit_label }}</a></td>
+        <td>{{ l.tenant_names }}</td><td>{{ l.end_date }}</td><td class="num">{{ l.days_left }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}
+<p class="empty">No fixed-term leases end in the next 60 days.</p>
+{% endif %}
+
+{# The data travels as JSON inside the page; the script below turns it into charts. #}
+<script id="dashboard-data" type="application/json">{{ d|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+  if (!window.Chart) return;  // offline / CDN blocked: KPIs and tables still work
+  const d = JSON.parse(document.getElementById("dashboard-data").textContent);
+  const css = getComputedStyle(document.documentElement);
+  const color = (name, fallback) => (css.getPropertyValue(name).trim() || fallback);
+  const primary = color("--primary", "#2563eb"), ok = color("--ok", "#15803d"),
+        warn = color("--warn", "#b45309"), danger = color("--danger", "#b91c1c"), muted = color("--muted", "#6b7280");
+  Chart.defaults.color = muted;
+  Chart.defaults.maintainAspectRatio = false;
+  const pounds = v => (v / 100).toLocaleString(undefined, {maximumFractionDigits: 0});
+  const label = s => s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+
+  new Chart(document.getElementById("chart-rent"), {
+    type: "bar",
+    data: {
+      labels: d.monthly_rent.map(r => r.month),
+      datasets: [
+        {label: "Charged", data: d.monthly_rent.map(r => r.charged_minor / 100), backgroundColor: primary},
+        {label: "Collected", data: d.monthly_rent.map(r => r.collected_minor / 100), backgroundColor: ok},
+      ],
+    },
+    options: {scales: {y: {beginAtZero: true, ticks: {callback: v => v.toLocaleString()}}}},
+  });
+
+  new Chart(document.getElementById("chart-aging"), {
+    type: "bar",
+    data: {
+      labels: Object.keys(d.arrears_aging),
+      datasets: [{label: "Owed", data: Object.values(d.arrears_aging).map(v => v / 100),
+                  backgroundColor: [warn, warn, danger, danger]}],
+    },
+    options: {indexAxis: "y", plugins: {legend: {display: false}}},
+  });
+
+  const statusOrder = ["open", "assigned", "in_progress", "on_hold", "resolved", "closed", "cancelled"];
+  const statuses = statusOrder.filter(s => d.maintenance.by_status[s]);
+  new Chart(document.getElementById("chart-status"), {
+    type: "doughnut",
+    data: {labels: statuses.map(label),
+           datasets: [{data: statuses.map(s => d.maintenance.by_status[s]),
+                       backgroundColor: [danger, warn, primary, muted, ok, "#64748b", "#cbd5e1"]}]},
+  });
+
+  const cats = Object.keys(d.maintenance.by_category);
+  new Chart(document.getElementById("chart-category"), {
+    type: "bar",
+    data: {labels: cats.map(label), datasets: [{label: "Requests", data: cats.map(c => d.maintenance.by_category[c]),
+                                                backgroundColor: primary}]},
+    options: {plugins: {legend: {display: false}}, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}},
+  });
+});
+</script>
+{% endblock %}

@@ -33,9 +33,11 @@ from app.errors import AppError, NotAuthenticated
 from app.routes.api import leases as api_leases
 from app.routes.api import maintenance as api_maintenance
 from app.routes.api import properties as api_properties
+from app.routes.api import reports as api_reports
 from app.routes.api import tenants as api_tenants
 from app.routes.web import audit as web_audit
 from app.routes.web import auth as web_auth
+from app.routes.web import dashboard as web_dashboard
 from app.routes.web import leases as web_leases
 from app.routes.web import maintenance as web_maintenance
 from app.routes.web import properties as web_properties
@@ -44,8 +46,8 @@ from app.services import audit as audit_service
 from app.web import render
 
 # Routers that require a logged-in user for EVERY route they contain.
-PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases, api_maintenance,
-                     web_tenants, web_properties, web_leases, web_maintenance, web_audit)
+PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases, api_maintenance, api_reports,
+                     web_dashboard, web_tenants, web_properties, web_leases, web_maintenance, web_audit)
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -170,7 +172,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/", include_in_schema=False)
     def home():
-        return RedirectResponse("/tenants", status_code=303)
+        return RedirectResponse("/dashboard", status_code=303)
 
     return app
 
