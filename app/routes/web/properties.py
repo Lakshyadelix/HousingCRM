@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from app.deps import DB
+from app.deps import DB, Editor
 from app.errors import Conflict, ValidationFailed
 from app.money import to_minor
 from app.repositories import properties as property_repo
@@ -26,16 +26,16 @@ def property_list(request: Request, conn: DB, q: str = "", page: int = 1):
 
 
 @router.get("/properties/new")
-def property_new(request: Request):
+def property_new(request: Request, user: Editor):
     return render(request, "properties/form.html", prop=None, f={"property_type": "apartment_block"},
                   types=PROPERTY_TYPES)
 
 
 @router.post("/properties/new")
-async def property_create(request: Request, conn: DB):
+async def property_create(request: Request, conn: DB, user: Editor):
     f = await form_dict(request)
     try:
-        prop = svc.create_property(conn, parse(PropertyIn, f))
+        prop = svc.create_property(conn, parse(PropertyIn, f), actor=user)
     except ValidationFailed as exc:
         return render(request, "properties/form.html", 422, prop=None, f=f, errors=exc.field_errors,
                       types=PROPERTY_TYPES)
@@ -49,17 +49,17 @@ def property_detail(request: Request, property_id: int, conn: DB):
 
 
 @router.get("/properties/{property_id}/edit")
-def property_edit(request: Request, property_id: int, conn: DB):
+def property_edit(request: Request, property_id: int, conn: DB, user: Editor):
     prop = svc.get_property(conn, property_id)
     return render(request, "properties/form.html", prop=prop, f=prop, types=PROPERTY_TYPES)
 
 
 @router.post("/properties/{property_id}/edit")
-async def property_update(request: Request, property_id: int, conn: DB):
+async def property_update(request: Request, property_id: int, conn: DB, user: Editor):
     prop = svc.get_property(conn, property_id)
     f = await form_dict(request)
     try:
-        svc.update_property(conn, property_id, parse(PropertyIn, f))
+        svc.update_property(conn, property_id, parse(PropertyIn, f), actor=user)
     except ValidationFailed as exc:
         return render(request, "properties/form.html", 422, prop=prop, f=f, errors=exc.field_errors,
                       types=PROPERTY_TYPES)
@@ -67,9 +67,9 @@ async def property_update(request: Request, property_id: int, conn: DB):
 
 
 @router.post("/properties/{property_id}/delete")
-def property_delete(property_id: int, conn: DB):
+def property_delete(property_id: int, conn: DB, user: Editor):
     try:
-        svc.delete_property(conn, property_id)
+        svc.delete_property(conn, property_id, actor=user)
     except Conflict as exc:
         return redirect(f"/properties/{property_id}", exc.message)
     return redirect("/properties", "Property deleted.")
@@ -100,15 +100,15 @@ def unit_list(request: Request, conn: DB, q: str = "", property_id: str = "", st
 
 
 @router.get("/units/new")
-def unit_new(request: Request, conn: DB, property_id: str = ""):
+def unit_new(request: Request, conn: DB, user: Editor, property_id: str = ""):
     return _unit_form(request, conn, None, {"property_id": property_id, "bedrooms": 1, "status": "vacant"})
 
 
 @router.post("/units/new")
-async def unit_create(request: Request, conn: DB):
+async def unit_create(request: Request, conn: DB, user: Editor):
     f = await form_dict(request)
     try:
-        unit = svc.create_unit(conn, parse(UnitIn, _unit_form_data(f)))
+        unit = svc.create_unit(conn, parse(UnitIn, _unit_form_data(f)), actor=user)
     except ValidationFailed as exc:
         return _unit_form(request, conn, None, f, exc.field_errors, 422)
     return redirect(f"/units/{unit['id']}", "Unit created.")
@@ -120,7 +120,7 @@ def unit_detail(request: Request, unit_id: int, conn: DB):
 
 
 @router.get("/units/{unit_id}/edit")
-def unit_edit(request: Request, unit_id: int, conn: DB):
+def unit_edit(request: Request, unit_id: int, conn: DB, user: Editor):
     unit = svc.get_unit(conn, unit_id)
     f = dict(unit)
     f["market_rent"] = f"{unit['market_rent_minor'] / 100:.2f}"
@@ -128,21 +128,21 @@ def unit_edit(request: Request, unit_id: int, conn: DB):
 
 
 @router.post("/units/{unit_id}/edit")
-async def unit_update(request: Request, unit_id: int, conn: DB):
+async def unit_update(request: Request, unit_id: int, conn: DB, user: Editor):
     unit = svc.get_unit(conn, unit_id)
     f = await form_dict(request)
     try:
-        svc.update_unit(conn, unit_id, parse(UnitIn, _unit_form_data(f)))
+        svc.update_unit(conn, unit_id, parse(UnitIn, _unit_form_data(f)), actor=user)
     except ValidationFailed as exc:
         return _unit_form(request, conn, unit, f, exc.field_errors, 422)
     return redirect(f"/units/{unit_id}", "Unit updated.")
 
 
 @router.post("/units/{unit_id}/delete")
-def unit_delete(unit_id: int, conn: DB):
+def unit_delete(unit_id: int, conn: DB, user: Editor):
     unit = svc.get_unit(conn, unit_id)
     try:
-        svc.delete_unit(conn, unit_id)
+        svc.delete_unit(conn, unit_id, actor=user)
     except Conflict as exc:
         return redirect(f"/units/{unit_id}", exc.message)
     return redirect(f"/properties/{unit['property_id']}", "Unit deleted.")

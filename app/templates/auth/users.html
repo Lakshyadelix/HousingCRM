@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Users</h1>
+  <a class="btn" href="/users/new">+ New user</a>
+</div>
+<table>
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.full_name }}</td>
+      <td>{{ u.email }}</td>
+      <td>{{ m.badge(u.role) }}</td>
+      <td>{% if u.is_active %}<span class="badge badge-active">Active</span>{% else %}<span class="badge">Deactivated</span>{% endif %}</td>
+      <td>{{ u.created_at[:10] }}</td>
+      <td><a href="/users/{{ u.id }}/edit">Edit</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted">Users are never deleted (the audit log refers to them). Deactivate them instead.</p>
+{% endblock %}

@@ -5,12 +5,12 @@
 <p class="crumbs"><a href="/tenants">Tenants</a> / {{ t.first_name }} {{ t.last_name }}</p>
 <div class="page-head">
   <h1>{{ t.first_name }} {{ t.last_name }} {{ m.badge(t.status) }}</h1>
-  <div class="actions">
+  <div class="actions">{% if user.can_edit %}
     <a class="btn" href="/tenants/{{ t.id }}/edit">Edit</a>
     {% if t.status != 'former' %}
       {{ m.confirm_button("/tenants/%d/archive" % t.id, "Archive", "Archive this tenant? Their history is kept.") }}
     {% endif %}
-  </div>
+  {% endif %}</div>
 </div>
 
 <section class="card">

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from app.deps import DB
+from app.deps import DB, Editor
 from app.errors import ValidationFailed
 from app.schemas import TenantIn, parse
 from app.services import tenants as svc
@@ -22,15 +22,15 @@ def tenant_list(request: Request, conn: DB, q: str = "", status: str = "", page:
 
 
 @router.get("/tenants/new")
-def tenant_new(request: Request):
+def tenant_new(request: Request, user: Editor):
     return render(request, "tenants/form.html", tenant=None, f={"status": "prospect"}, statuses=STATUSES)
 
 
 @router.post("/tenants/new")
-async def tenant_create(request: Request, conn: DB):
+async def tenant_create(request: Request, conn: DB, user: Editor):
     f = await form_dict(request)
     try:
-        tenant = svc.create_tenant(conn, parse(TenantIn, f))
+        tenant = svc.create_tenant(conn, parse(TenantIn, f), actor=user)
     except ValidationFailed as exc:
         return render(request, "tenants/form.html", 422, tenant=None, f=f, errors=exc.field_errors,
                       statuses=STATUSES)
@@ -44,17 +44,17 @@ def tenant_detail(request: Request, tenant_id: int, conn: DB):
 
 
 @router.get("/tenants/{tenant_id}/edit")
-def tenant_edit(request: Request, tenant_id: int, conn: DB):
+def tenant_edit(request: Request, tenant_id: int, conn: DB, user: Editor):
     tenant = svc.get_tenant(conn, tenant_id)
     return render(request, "tenants/form.html", tenant=tenant, f=tenant, statuses=STATUSES)
 
 
 @router.post("/tenants/{tenant_id}/edit")
-async def tenant_update(request: Request, tenant_id: int, conn: DB):
+async def tenant_update(request: Request, tenant_id: int, conn: DB, user: Editor):
     tenant = svc.get_tenant(conn, tenant_id)
     f = await form_dict(request)
     try:
-        svc.update_tenant(conn, tenant_id, parse(TenantIn, f))
+        svc.update_tenant(conn, tenant_id, parse(TenantIn, f), actor=user)
     except ValidationFailed as exc:
         return render(request, "tenants/form.html", 422, tenant=tenant, f=f, errors=exc.field_errors,
                       statuses=STATUSES)
@@ -62,6 +62,6 @@ async def tenant_update(request: Request, tenant_id: int, conn: DB):
 
 
 @router.post("/tenants/{tenant_id}/archive")
-def tenant_archive(tenant_id: int, conn: DB):
-    svc.archive_tenant(conn, tenant_id)
+def tenant_archive(tenant_id: int, conn: DB, user: Editor):
+    svc.archive_tenant(conn, tenant_id, actor=user)
     return redirect(f"/tenants/{tenant_id}", "Tenant archived (status set to former).")

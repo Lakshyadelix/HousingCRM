@@ -5,10 +5,10 @@
 <p class="crumbs"><a href="/properties">Properties</a> / {{ p.name }}</p>
 <div class="page-head">
   <h1>{{ p.name }}</h1>
-  <div class="actions">
+  <div class="actions">{% if user.can_edit %}
     <a class="btn" href="/properties/{{ p.id }}/edit">Edit</a>
     {{ m.confirm_button("/properties/%d/delete" % p.id, "Delete", "Delete this property? Only possible if it has no units.") }}
-  </div>
+  {% endif %}</div>
 </div>
 
 <section class="card">
@@ -21,7 +21,7 @@
 
 <div class="page-head">
   <h2>Units ({{ units|length }})</h2>
-  <a class="btn secondary" href="/units/new?property_id={{ p.id }}">+ Add unit</a>
+  {% if user.can_edit %}<a class="btn secondary" href="/units/new?property_id={{ p.id }}">+ Add unit</a>{% endif %}
 </div>
 {% if units %}
 <table>

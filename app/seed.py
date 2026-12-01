@@ -64,8 +64,35 @@ MAINTENANCE = [
 ]
 
 
+# Demo staff accounts — for local testing only. Change or deactivate them before real use.
+DEMO_USERS = [
+    # email, full name, role, password
+    ("admin@example.com", "Alex Admin", "admin", "admin-demo-pass"),
+    ("manager@example.com", "Morgan Manager", "manager", "manager-demo-pass"),
+    ("viewer@example.com", "Val Viewer", "viewer", "viewer-demo-pass"),
+]
+
+
+def seed_users(conn: sqlite3.Connection) -> int:
+    """Create the demo staff accounts that don't exist yet. Returns how many were created."""
+    from app.security import hash_password
+
+    created = 0
+    with conn:
+        for email, name, role, password in DEMO_USERS:
+            if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+                continue
+            conn.execute(
+                "INSERT INTO users (email, full_name, role, password_hash) VALUES (?, ?, ?, ?)",
+                (email, name, role, hash_password(password)),
+            )
+            created += 1
+    return created
+
+
 def seed(conn: sqlite3.Connection) -> bool:
     """Insert demo data. Returns False (and does nothing) if data already exists."""
+    seed_users(conn)
     if conn.execute("SELECT COUNT(*) FROM properties").fetchone()[0]:
         return False
 

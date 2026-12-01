@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ 'Edit user' if edit_user else 'New user' }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/users">Users</a></p>
+<h1>{{ 'Edit ' ~ edit_user.full_name if edit_user else 'New user' }}</h1>
+{{ m.error_summary(errors) }}
+<form method="post" class="card form-grid" novalidate>
+  {% if edit_user %}
+    <div class="field"><label>Email</label><input value="{{ edit_user.email }}" disabled></div>
+  {% else %}
+    {{ m.input("email", "Email", f, errors, type="email", required=true) }}
+  {% endif %}
+  {{ m.input("full_name", "Full name", f, errors, required=true) }}
+  {{ m.select("role", "Role", roles, f, errors) }}
+  {% if edit_user %}
+    <div class="field">
+      <label><input type="checkbox" name="is_active" value="1"{% if f.get('is_active') %} checked{% endif %}> Active (can log in)</label>
+    </div>
+    {{ m.input("new_password", "Reset password (optional)", {}, errors, type="password", help="Leave blank to keep the current password.") }}
+  {% else %}
+    {{ m.input("password", "Password", {}, errors, type="password", required=true, help="At least 8 characters.") }}
+  {% endif %}
+  <div class="form-actions">
+    <button type="submit" class="btn">Save</button>
+    <a href="/users">Cancel</a>
+  </div>
+</form>
+{% endblock %}

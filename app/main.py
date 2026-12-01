@@ -24,13 +24,21 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app import __version__
 from app.config import Settings, load_settings
 from app.db import connect, current_schema_version, migrate
-from app.deps import DB
+from fastapi import Depends
+from fastapi.responses import PlainTextResponse
+
+from app.deps import DB, current_user_optional, require_user
 from app.errors import AppError, NotAuthenticated
 from app.routes.api import properties as api_properties
 from app.routes.api import tenants as api_tenants
+from app.routes.web import auth as web_auth
 from app.routes.web import properties as web_properties
 from app.routes.web import tenants as web_tenants
 from app.web import render
+
+# Routers that require a logged-in user for EVERY route they contain.
+PROTECTED_ROUTERS = (api_tenants, api_properties, web_tenants, web_properties)
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("housingcrm")
@@ -68,16 +76,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     # ---------------------------------------------------------------- routers
-    for module in (api_tenants, api_properties, web_tenants, web_properties):
-        app.include_router(module.router)
+    app.include_router(web_auth.router)  # login page must be reachable without a session
+    for module in PROTECTED_ROUTERS:
+        app.include_router(module.router, dependencies=[Depends(require_user)])
 
     # ------------------------------------------------------- error handling
+    def _attach_user(request: Request) -> None:
+        """Error pages still show the nav for logged-in users, even if no route dependency ran."""
+        if not hasattr(request.state, "user"):
+            conn = connect(settings.db_path)
+            try:
+                current_user_optional(request, conn)
+            finally:
+                conn.close()
+
     @app.exception_handler(AppError)
     async def app_error(request: Request, exc: AppError):
         if _is_api(request):
             return JSONResponse({"detail": exc.message, "errors": exc.field_errors}, status_code=exc.status_code)
         if isinstance(exc, NotAuthenticated):
             return RedirectResponse(f"/login?next={quote(str(request.url.path))}", status_code=303)
+        _attach_user(request)
         return render(request, "error.html", exc.status_code, code=exc.status_code, message=exc.message)
 
     @app.exception_handler(StarletteHTTPException)
@@ -85,9 +104,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if _is_api(request) or request.url.path in ("/docs", "/openapi.json"):
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
         message = "Page not found." if exc.status_code == 404 else str(exc.detail)
+        _attach_user(request)
         return render(request, "error.html", exc.status_code, code=exc.status_code, message=message)
 
     # ------------------------------------------------------------ middleware
+    @app.middleware("http")
+    async def check_origin(request: Request, call_next):
+        """CSRF defence #2: browsers send an Origin (or Referer) header with form posts.
+        If it names a different site, someone else's page is trying to submit a form
+        to us using the user's cookie — refuse it. (Defence #1 is SameSite=Lax cookies.)"""
+        if request.method in UNSAFE_METHODS:
+            source = request.headers.get("origin") or request.headers.get("referer")
+            if source and source != "null":
+                from urllib.parse import urlparse
+
+                if urlparse(source).netloc != request.headers.get("host"):
+                    return PlainTextResponse("Cross-site request blocked.", status_code=403)
+        return await call_next(request)
+
     @app.middleware("http")
     async def clear_flash(request: Request, call_next):
         """A flash message is shown once: drop its cookie after the page that displays it."""

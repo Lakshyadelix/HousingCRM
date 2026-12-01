@@ -71,6 +71,35 @@ class TenantIn(FormModel):
     notes: str | None = Field(default=None, max_length=2000)
 
 
+# --------------------------------------------------------------------------- M3
+Role = Literal["admin", "manager", "viewer"]
+
+
+class UserCreate(FormModel):
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
+    full_name: str = Field(min_length=1, max_length=120)
+    role: Role = "viewer"
+    password: str = Field(min_length=8, max_length=200)
+
+
+class UserUpdate(FormModel):
+    full_name: str = Field(min_length=1, max_length=120)
+    role: Role
+    is_active: bool = True
+
+
+class PasswordChange(FormModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=200)
+    confirm_password: str
+
+    @model_validator(mode="after")
+    def _passwords_match(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("New password and confirmation don't match.")
+        return self
+
+
 def parse(model: type[BaseModel], data: dict):
     """Validate a form dict; on failure raise ValidationFailed carrying per-field messages."""
     from app.errors import ValidationFailed

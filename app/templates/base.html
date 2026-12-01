@@ -13,6 +13,7 @@
 <body>
 <header class="topbar">
   <a class="brand" href="/">HousingCRM</a>
+  {% if user %}
   <nav class="mainnav">
     {% set nav = [
       ("/tenants", "Tenants"),
@@ -22,7 +23,16 @@
     {% for href, label in nav %}
       <a href="{{ href }}"{% if request.url.path.startswith(href) %} class="active"{% endif %}>{{ label }}</a>
     {% endfor %}
+    {% if user.is_admin %}
+      <a href="/users"{% if request.url.path.startswith('/users') %} class="active"{% endif %}>Users</a>
+    {% endif %}
   </nav>
+  <div class="usermenu">
+    <a href="/account">{{ user.full_name }}</a>
+    <span class="badge badge-{{ user.role }}">{{ user.role }}</span>
+    <form method="post" action="/logout" class="inline"><button type="submit" class="linkbtn">Log out</button></form>
+  </div>
+  {% endif %}
 </header>
 
 <main class="container">

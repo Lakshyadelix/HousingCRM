@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query
 
-from app.deps import DB
+from app.deps import DB, Editor
 from app.schemas import TenantIn, TenantStatus
 from app.services import tenants as svc
 
@@ -34,15 +34,15 @@ def get_tenant(tenant_id: int, conn: DB):
 
 
 @router.post("", status_code=201)
-def create_tenant(data: TenantIn, conn: DB):
-    return svc.create_tenant(conn, data)
+def create_tenant(data: TenantIn, conn: DB, user: Editor):
+    return svc.create_tenant(conn, data, actor=user)
 
 
 @router.put("/{tenant_id}")
-def update_tenant(tenant_id: int, data: TenantIn, conn: DB):
-    return svc.update_tenant(conn, tenant_id, data)
+def update_tenant(tenant_id: int, data: TenantIn, conn: DB, user: Editor):
+    return svc.update_tenant(conn, tenant_id, data, actor=user)
 
 
 @router.post("/{tenant_id}/archive")
-def archive_tenant(tenant_id: int, conn: DB):
-    return svc.archive_tenant(conn, tenant_id)
+def archive_tenant(tenant_id: int, conn: DB, user: Editor):
+    return svc.archive_tenant(conn, tenant_id, actor=user)

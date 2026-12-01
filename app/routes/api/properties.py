@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query, Response
 
-from app.deps import DB
+from app.deps import DB, Editor
 from app.routes.api.tenants import page_json
 from app.schemas import PropertyIn, UnitIn, UnitStatus
 from app.services import properties as svc
@@ -23,18 +23,18 @@ def get_property(property_id: int, conn: DB):
 
 
 @router.post("/properties", status_code=201)
-def create_property(data: PropertyIn, conn: DB):
-    return svc.create_property(conn, data)
+def create_property(data: PropertyIn, conn: DB, user: Editor):
+    return svc.create_property(conn, data, actor=user)
 
 
 @router.put("/properties/{property_id}")
-def update_property(property_id: int, data: PropertyIn, conn: DB):
-    return svc.update_property(conn, property_id, data)
+def update_property(property_id: int, data: PropertyIn, conn: DB, user: Editor):
+    return svc.update_property(conn, property_id, data, actor=user)
 
 
 @router.delete("/properties/{property_id}", status_code=204)
-def delete_property(property_id: int, conn: DB):
-    svc.delete_property(conn, property_id)
+def delete_property(property_id: int, conn: DB, user: Editor):
+    svc.delete_property(conn, property_id, actor=user)
     return Response(status_code=204)
 
 
@@ -55,16 +55,16 @@ def get_unit(unit_id: int, conn: DB):
 
 
 @router.post("/units", status_code=201)
-def create_unit(data: UnitIn, conn: DB):
-    return svc.create_unit(conn, data)
+def create_unit(data: UnitIn, conn: DB, user: Editor):
+    return svc.create_unit(conn, data, actor=user)
 
 
 @router.put("/units/{unit_id}")
-def update_unit(unit_id: int, data: UnitIn, conn: DB):
-    return svc.update_unit(conn, unit_id, data)
+def update_unit(unit_id: int, data: UnitIn, conn: DB, user: Editor):
+    return svc.update_unit(conn, unit_id, data, actor=user)
 
 
 @router.delete("/units/{unit_id}", status_code=204)
-def delete_unit(unit_id: int, conn: DB):
-    svc.delete_unit(conn, unit_id)
+def delete_unit(unit_id: int, conn: DB, user: Editor):
+    svc.delete_unit(conn, unit_id, actor=user)
     return Response(status_code=204)
