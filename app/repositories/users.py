@@ -7,11 +7,17 @@ import sqlite3
 from app.repositories import base
 
 TABLE = "users"
-PUBLIC_COLUMNS = "id, email, full_name, role, is_active, created_at, updated_at"
+PUBLIC_COLUMNS = "id, email, full_name, role, tenant_id, is_active, created_at, updated_at"
 
 
 def list_all(conn: sqlite3.Connection) -> list[dict]:
-    return base.fetch_all(conn, f"SELECT {PUBLIC_COLUMNS} FROM users ORDER BY is_active DESC, full_name")
+    """Staff accounts only: tenant portal logins are managed from each tenant's page."""
+    return base.fetch_all(conn, f"SELECT {PUBLIC_COLUMNS} FROM users WHERE role != 'tenant' "
+                                "ORDER BY is_active DESC, full_name")
+
+
+def get_for_tenant(conn: sqlite3.Connection, tenant_id: int) -> dict | None:
+    return base.fetch_one(conn, f"SELECT {PUBLIC_COLUMNS} FROM users WHERE tenant_id = ?", (tenant_id,))
 
 
 def get(conn: sqlite3.Connection, user_id: int) -> dict | None:

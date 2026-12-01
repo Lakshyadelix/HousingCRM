@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ lease.property_name }} — {{ lease.unit_label }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/portal">My home</a> / Tenancy</p>
+<h1>{{ lease.property_name }} — {{ lease.unit_label }} {{ m.badge(lease.status) }}</h1>
+<section class="card">
+  <dl class="details">
+    <dt>Tenants</dt><dd>{{ lease.tenant_names }}</dd>
+    <dt>Start</dt><dd>{{ lease.start_date }}</dd>
+    <dt>End</dt><dd>{{ lease.end_date or 'Rolling (no fixed end)' }}</dd>
+    <dt>Rent</dt><dd>{{ lease.rent_minor|money }}, due on day {{ lease.rent_due_day }}</dd>
+    <dt>Deposit</dt><dd>{{ lease.deposit_minor|money if lease.deposit_minor else '—' }}</dd>
+    <dt>Balance</dt><dd><strong>{{ lease.balance_minor|money }}</strong>
+      {% if lease.balance_minor > 0 %}to pay{% elif lease.balance_minor < 0 %}in credit{% endif %}</dd>
+  </dl>
+</section>
+
+<h2>Statement</h2>
+{% if statement %}
+<table class="card">
+  <thead><tr><th>Date</th><th>Description</th><th class="num">Charged</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
+  <tbody>
+  {% for row in statement|reverse %}
+    <tr><td>{{ row.entry_date }}</td><td>{{ row.description }}</td>
+        <td class="num">{{ row.debit_minor|money if row.debit_minor else '' }}</td>
+        <td class="num">{{ row.credit_minor|money if row.credit_minor else '' }}</td>
+        <td class="num">{{ row.balance_minor|money }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted small">Newest first. Payments can take a day or two to appear.</p>
+{% else %}<p class="empty">No charges or payments yet.</p>{% endif %}
+
+<h2>Documents</h2>
+{{ m.portal_docs(documents) }}
+{% endblock %}

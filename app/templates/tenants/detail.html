@@ -24,7 +24,34 @@
     <dt>Last updated</dt><dd>{{ t.updated_at[:16]|replace('T', ' ') }} UTC</dd>
   </dl>
 </section>
+<h2>Portal access</h2>
+<section class="card portal-panel">
+  {% if not portal %}
+    <p>No portal login yet.{% if t.email %} An invitation goes to <strong>{{ t.email }}</strong>.{% else %} Add an email address to invite this tenant.{% endif %}</p>
+  {% else %}
+    <p>{{ m.badge(portal.state) }} Login email <strong>{{ portal.email }}</strong>
+    {% if portal.state == 'invited' %} · invitation expires {{ portal.invite.expires_at[:10] }}{% endif %}
+    {% if portal.state == 'invite_expired' %} · the invitation expired; send a new one{% endif %}</p>
+  {% endif %}
+  {% if user.can_edit %}<div class="actions">
+    {% if t.email and (not portal or portal.state != 'disabled') %}
+      <form method="post" action="/tenants/{{ t.id }}/portal/invite" class="inline">
+        <button type="submit" class="btn small{% if portal %} secondary{% endif %}">{% if not portal %}Invite to portal{% elif portal.state == 'active' %}Send password reset link{% else %}Resend invitation{% endif %}</button>
+      </form>
+    {% endif %}
+    {% if portal and portal.state != 'disabled' %}
+      <form method="post" action="/tenants/{{ t.id }}/portal/access" class="inline"
+            data-confirm="Switch off portal access? They'll be logged out straight away.">
+        <input type="hidden" name="active" value="0">
+        <button type="submit" class="btn small danger">Switch off access</button></form>
+    {% elif portal %}
+      <form method="post" action="/tenants/{{ t.id }}/portal/access" class="inline"><input type="hidden" name="active" value="1">
+        <button type="submit" class="btn small secondary">Switch access back on</button></form>
+    {% endif %}
+  </div>{% endif %}
+</section>
 {{ m.lease_table(leases, "/leases/new?tenant_id=%d" % t.id) }}
 {{ m.documents(documents, 'tenant', t.id, can_change_docs) }}
+{{ m.emails(emails) }}
 {{ m.history(history) }}
 {% endblock %}

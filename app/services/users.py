@@ -24,7 +24,8 @@ _DUMMY_HASH = hash_password("timing-equaliser-not-a-real-password")
 
 
 def to_current_user(row: dict) -> CurrentUser:
-    return CurrentUser(id=row["id"], email=row["email"], full_name=row["full_name"], role=row["role"])
+    return CurrentUser(id=row["id"], email=row["email"], full_name=row["full_name"], role=row["role"],
+                       tenant_id=row["tenant_id"])
 
 
 def authenticate(conn: sqlite3.Connection, email: str, password: str,
@@ -82,6 +83,8 @@ def create_user(conn: sqlite3.Connection, data: UserCreate, actor: CurrentUser |
 
 def update_user(conn: sqlite3.Connection, user_id: int, data: UserUpdate, actor: CurrentUser | None = None) -> dict:
     current = get_user(conn, user_id)
+    if current["role"] == "tenant":
+        raise Conflict("Tenant portal logins are managed from the tenant's page, not here.")
     removing_admin = current["role"] == "admin" and current["is_active"] and (data.role != "admin" or not data.is_active)
     if removing_admin and user_repo.count_active_admins(conn) <= 1:
         raise Conflict("You can't remove the last active admin — the CRM would have nobody to manage users.")

@@ -1,0 +1,14 @@
+Subject: Your {{ app_name }} tenant portal invitation
+Dear {{ tenant.first_name }},
+
+You've been invited to the {{ app_name }} tenant portal. There you can check your rent
+balance and statement, report repairs and follow their progress, and see your tenancy documents.
+
+To set your password, open this link (it works once and expires in {{ days }} days):
+
+  {{ link }}
+
+If you weren't expecting this email, you can ignore it: nothing happens until the link is used.
+
+Kind regards,
+{{ app_name }} lettings team

@@ -46,7 +46,9 @@
 <h2 id="notes">Work log</h2>
 <ul class="timeline card">
   {% for n in notes %}
-  <li><div class="meta">{{ n.created_at[:16]|replace('T', ' ') }} UTC · {{ n.user_name or 'System' }}</div>{{ n.body }}</li>
+  <li><div class="meta">{{ n.created_at[:16]|replace('T', ' ') }} UTC · {{ n.user_name or 'System' }}
+      {% if n.user_role == 'tenant' %}<span class="badge badge-tenant">tenant</span>
+      {% elif n.visible_to_tenant %}<span class="badge badge-shared">shared with tenant</span>{% endif %}</div>{{ n.body }}</li>
   {% else %}
   <li class="empty">No notes yet.</li>
   {% endfor %}
@@ -54,6 +56,7 @@
 {% if user.can_edit %}
 <form method="post" action="/maintenance/{{ item.id }}/notes" class="filters">
   <input name="body" placeholder="Add a note…" aria-label="Note" required style="flex:1">
+  <label class="inline-check small"><input type="checkbox" name="visible_to_tenant" value="1"> Visible to tenant</label>
   <button type="submit" class="btn secondary">Add note</button>
 </form>
 {% endif %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}My home{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Hello, {{ tenant.first_name }}</h1>
+  {% if can_report %}<div class="actions"><a class="btn" href="/portal/repairs/new">Report a repair</a></div>{% endif %}
+</div>
+
+<h2>My tenancies</h2>
+{% if leases %}
+<div class="kpis">
+  {% for l in leases %}
+  <a class="kpi portal-lease" href="/portal/leases/{{ l.id }}">
+    <span class="muted small">{{ l.property_name }} — {{ l.unit_label }} {{ m.badge(l.status) }}</span>
+    <strong class="portal-balance{% if l.balance_minor > 0 %} owed{% endif %}">{{ l.balance_minor|money }}</strong>
+    <span class="small">{% if l.balance_minor > 0 %}to pay{% elif l.balance_minor < 0 %}in credit{% else %}nothing owed{% endif %}
+      · rent {{ l.rent_minor|money }} {{ l.rent_frequency|default('monthly')|label|lower }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}<p class="empty">No tenancies to show yet.</p>{% endif %}
+
+<div class="page-head"><h2>Recent repairs</h2><a href="/portal/repairs" class="small">All repairs →</a></div>
+{{ m.portal_repairs(repairs) }}
+
+<h2>My documents</h2>
+{{ m.portal_docs(documents) }}
+{% endblock %}

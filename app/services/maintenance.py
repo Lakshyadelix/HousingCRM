@@ -122,9 +122,12 @@ def change_status(conn: sqlite3.Connection, request_id: int, data: StatusChange,
     return get_request(conn, request_id)
 
 
-def add_note(conn: sqlite3.Connection, request_id: int, data: NoteIn, actor=None) -> int:
+def add_note(conn: sqlite3.Connection, request_id: int, data: NoteIn, actor=None,
+             visible_to_tenant: bool = False) -> int:
+    """Staff note. Internal unless visible_to_tenant (then it shows in the tenant portal too)."""
     get_request(conn, request_id)
     with conn:
-        note_id = repo.add_note(conn, request_id, actor.id if actor else None, data.body)
-        audit.record(conn, actor, "note", "maintenance", request_id, {"note": [None, data.body]})
+        note_id = repo.add_note(conn, request_id, actor.id if actor else None, data.body, visible_to_tenant)
+        audit.record(conn, actor, "note_shared" if visible_to_tenant else "note", "maintenance", request_id,
+                     {"note": [None, data.body]})
     return note_id

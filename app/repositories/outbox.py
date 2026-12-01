@@ -55,3 +55,13 @@ def for_entity(conn: sqlite3.Connection, entity_type: str, entity_id: int) -> li
 def counts(conn: sqlite3.Connection) -> dict:
     return {r["status"]: r["n"] for r in base.fetch_all(
         conn, "SELECT status, COUNT(*) AS n FROM outbox_emails GROUP BY status")}
+
+
+def redact_links(conn: sqlite3.Connection, msg_id: int) -> None:
+    """Blank out one-time links (portal invitations) in a message that has been delivered."""
+    row = conn.execute("SELECT body FROM outbox_emails WHERE id = ?", (msg_id,)).fetchone()
+    if row:
+        import re
+
+        body = re.sub(r"/portal/setup/\S+", "/portal/setup/[link removed after sending]", row[0])
+        conn.execute("UPDATE outbox_emails SET body = ? WHERE id = ?", (body, msg_id))

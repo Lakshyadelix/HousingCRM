@@ -113,7 +113,7 @@ async def request_status(request: Request, request_id: int, conn: DB, user: Edit
 async def request_note(request: Request, request_id: int, conn: DB, user: Editor):
     f = await form_dict(request)
     try:
-        svc.add_note(conn, request_id, parse(NoteIn, f), actor=user)
+        svc.add_note(conn, request_id, parse(NoteIn, f), actor=user, visible_to_tenant="visible_to_tenant" in f)
     except ValidationFailed:
         return redirect(f"/maintenance/{request_id}", "Write something before adding a note.")
     return redirect(f"/maintenance/{request_id}#notes", "Note added.")

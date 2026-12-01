@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<h1>My account</h1>
+<section class="card">
+  <dl class="details">
+    <dt>Name</dt><dd>{{ user.full_name }}</dd>
+    <dt>Login email</dt><dd>{{ user.email }}</dd>
+  </dl>
+  <p class="muted small">To change your name, email or phone number, contact your letting agent.</p>
+</section>
+<h2>Change password</h2>
+{% if errors %}<div class="alert" role="alert">{% for k, v in errors.items() %}{{ v }}<br>{% endfor %}</div>{% endif %}
+<form method="post" action="/portal/account/password" class="card form-grid" novalidate>
+  {{ m.input("current_password", "Current password", {}, errors, type="password", required=true) }}
+  {{ m.input("new_password", "New password", {}, errors, type="password", required=true, help="At least 8 characters.") }}
+  {{ m.input("confirm_password", "Confirm new password", {}, errors, type="password", required=true) }}
+  <div class="form-actions"><button type="submit" class="btn">Change password</button></div>
+</form>
+{% endblock %}

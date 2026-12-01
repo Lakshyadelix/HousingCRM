@@ -85,12 +85,15 @@ def unsign(token: str, secret: str) -> dict | None:
 
 
 # --------------------------------------------------------- roles & permissions
-ROLES = ("admin", "manager", "viewer")
+ROLES = ("admin", "manager", "viewer", "tenant")
 
+# "view" is the STAFF permission: every back-office page needs it. A tenant (M12) has only
+# "portal", so a tenant login can't open a single staff page, even by typing its URL.
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "viewer": {"view"},
     "manager": {"view", "edit"},
     "admin": {"view", "edit", "admin"},
+    "tenant": {"portal"},
 }
 
 
@@ -106,6 +109,11 @@ class CurrentUser:
     email: str
     full_name: str
     role: str
+    tenant_id: int | None = None   # set only for tenant (portal) logins
+
+    @property
+    def is_tenant(self) -> bool:
+        return self.role == "tenant"
 
     @property
     def can_edit(self) -> bool:

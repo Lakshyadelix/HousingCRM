@@ -8,7 +8,7 @@ services:
     buildCommand: pip install -r requirements.txt
     # Render sits in front of the app as a reverse proxy. FORWARDED_ALLOW_IPS (below) makes uvicorn
     # trust its X-Forwarded-* headers, so audit logs record the visitor's real IP and https scheme.
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log
     healthCheckPath: /health
     autoDeploy: true            # every push to the main branch redeploys
     envVars:

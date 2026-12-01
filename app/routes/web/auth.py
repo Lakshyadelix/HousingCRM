@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from app.deps import DB, Admin, User, current_user_optional, end_session, start_session
-from app.errors import Conflict, ValidationFailed
+from app.errors import Conflict, NotFound, ValidationFailed
 from app.repositories import users as user_repo
 from app.schemas import PasswordChange, UserCreate, UserUpdate, parse
 from app.seed import PUBLIC_DEMO_EMAILS, demo_logins
@@ -26,6 +26,14 @@ def _login_context(request: Request) -> dict:
     return {"demo_logins": demo_logins() if request.app.state.settings.demo_mode else []}
 
 
+def _landing(user, next_url: str | None) -> str:
+    """Where to go after login. Tenants always end up inside /portal."""
+    target = _safe_next(next_url)
+    if user.role == "tenant" and not target.startswith("/portal"):
+        return "/portal"
+    return target
+
+
 def _safe_next(url: str | None) -> str:
     """Only allow redirects to our own pages (prevents 'open redirect' phishing tricks)."""
     if url and url.startswith("/") and not url.startswith("//") and not url.startswith("/\\"):
@@ -36,8 +44,9 @@ def _safe_next(url: str | None) -> str:
 # --------------------------------------------------------------- login/logout
 @router.get("/login")
 def login_page(request: Request, conn: DB, next: str = "/"):
-    if current_user_optional(request, conn):
-        return redirect(_safe_next(next))
+    user = current_user_optional(request, conn)
+    if user:
+        return redirect(_landing(user, next))
     return render(request, "auth/login.html", next=next, **_login_context(request))
 
 
@@ -51,7 +60,7 @@ async def login_submit(request: Request, conn: DB):
     except ValidationFailed as exc:
         return render(request, "auth/login.html", 401, next=f.get("next", "/"), error=exc.message,
                       f={"email": f.get("email", "")}, **_login_context(request))
-    response = redirect(_safe_next(f.get("next")), f"Welcome, {user.full_name}.")
+    response = redirect(_landing(user, f.get("next")), f"Welcome, {user.full_name}.")
     start_session(response, request, user_repo.get(conn, user.id))
     return response
 
@@ -88,6 +97,13 @@ async def account_password(request: Request, conn: DB, user: User):
 
 
 # ------------------------------------------------------------ user management
+def _staff_user(conn, user_id: int) -> dict:
+    target = svc.get_user(conn, user_id)
+    if target["role"] == "tenant":
+        raise NotFound("Tenant portal logins are managed from the tenant's page.")
+    return target
+
+
 @router.get("/users")
 def user_list(request: Request, conn: DB, user: Admin):
     return render(request, "auth/users.html", users=svc.list_users(conn))
@@ -111,13 +127,13 @@ async def user_create(request: Request, conn: DB, user: Admin):
 
 @router.get("/users/{user_id}/edit")
 def user_edit(request: Request, user_id: int, conn: DB, user: Admin):
-    target = svc.get_user(conn, user_id)
+    target = _staff_user(conn, user_id)
     return render(request, "auth/user_form.html", edit_user=target, f=target, roles=ROLE_OPTIONS)
 
 
 @router.post("/users/{user_id}/edit")
 async def user_update(request: Request, user_id: int, conn: DB, user: Admin):
-    target = svc.get_user(conn, user_id)
+    target = _staff_user(conn, user_id)
     f = await form_dict(request)
     f["is_active"] = "is_active" in f  # unticked checkboxes are simply absent from the form
     try:

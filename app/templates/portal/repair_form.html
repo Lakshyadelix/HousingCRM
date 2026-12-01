@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Report a repair{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/portal/repairs">Repairs</a> / Report</p>
+<h1>Report a repair</h1>
+{{ m.error_summary(errors) }}
+<form method="post" action="/portal/repairs/new" class="card form-grid" novalidate>
+  <div class="field{% if errors.get('unit_id') %} has-error{% endif %}">
+    <label for="f-unit_id">Which home? <span class="req">*</span></label>
+    <select id="f-unit_id" name="unit_id" required>
+      {% if units|length > 1 %}<option value="">Choose…</option>{% endif %}
+      {% for u in units %}
+        <option value="{{ u.id }}"{% if f.get('unit_id')|string == u.id|string %} selected{% endif %}>{{ u.property_name }} — {{ u.label }}</option>
+      {% endfor %}
+    </select>
+    {% if errors.get('unit_id') %}<small class="error">{{ errors.unit_id }}</small>{% endif %}
+  </div>
+  {{ m.select("category", "What kind of problem?", categories, f, errors) }}
+  {{ m.input("title", "Short summary", f, errors, required=true, placeholder="e.g. Bathroom tap won't turn off") }}
+  {{ m.textarea("description", "Details (where is it, when did it start, anything you've tried)", f, errors, rows=4) }}
+  <div class="field wide">
+    <label class="inline-check"><input type="checkbox" name="urgent" value="1"{% if f.get('urgent') %} checked{% endif %}>
+      This is an emergency</label>
+    <small class="muted">{{ urgent_help }} If anyone is in danger, call 999 first.</small>
+  </div>
+  <div class="form-actions"><button type="submit" class="btn">Send to the team</button>
+    <a href="/portal/repairs">Cancel</a></div>
+</form>
+{% endblock %}

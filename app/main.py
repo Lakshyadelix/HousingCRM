@@ -30,8 +30,8 @@ from app.db import connect, current_schema_version, migrate
 from fastapi import Depends
 from fastapi.responses import PlainTextResponse
 
-from app.deps import DB, current_user_optional, require_user
-from app.errors import AppError, NotAuthenticated
+from app.deps import DB, current_user_optional, require, require_user
+from app.errors import AppError, NotAuthenticated, StaffOnly
 from app.routes.api import leases as api_leases
 from app.routes.api import maintenance as api_maintenance
 from app.routes.api import properties as api_properties
@@ -45,6 +45,7 @@ from app.routes.web import documents as web_documents
 from app.routes.web import leases as web_leases
 from app.routes.web import maintenance as web_maintenance
 from app.routes.web import outbox as web_outbox
+from app.routes.web import portal as web_portal
 from app.routes.web import properties as web_properties
 from app.routes.web import tenants as web_tenants
 from app.services import audit as audit_service
@@ -115,6 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- routers
     app.include_router(web_auth.router)  # login page must be reachable without a session
+    app.include_router(web_portal.public_router)  # invitation links: the tenant has no password yet
+    app.include_router(web_portal.router, dependencies=[Depends(require("portal"))])  # tenants only
     for module in PROTECTED_ROUTERS:
         app.include_router(module.router, dependencies=[Depends(require_user)])
 
@@ -134,6 +137,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse({"detail": exc.message, "errors": exc.field_errors}, status_code=exc.status_code)
         if isinstance(exc, NotAuthenticated):
             return RedirectResponse(f"/login?next={quote(str(request.url.path))}", status_code=303)
+        if isinstance(exc, StaffOnly) and request.method == "GET":
+            return RedirectResponse("/portal", status_code=303)   # a tenant wandered onto a staff page
         _attach_user(request)
         return render(request, "error.html", exc.status_code, code=exc.status_code, message=exc.message)
 
@@ -176,7 +181,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         if not request.url.path.startswith("/static"):
             user = getattr(getattr(request.state, "user", None), "email", "-")
-            log.info("%s %s -> %s in %.0fms user=%s", request.method, request.url.path, response.status_code,
+            path = request.url.path
+            if path.startswith("/portal/setup/"):
+                path = "/portal/setup/[token]"   # never write one-time secrets into log files
+            log.info("%s %s -> %s in %.0fms user=%s", request.method, path, response.status_code,
                      (time.perf_counter() - start) * 1000, user)
         return response
 
@@ -240,8 +248,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/", include_in_schema=False)
-    def home():
-        return RedirectResponse("/dashboard", status_code=303)
+    def home(request: Request, conn: DB):
+        user = current_user_optional(request, conn)
+        return RedirectResponse("/portal" if user and user.is_tenant else "/dashboard", status_code=303)
 
     return app
 

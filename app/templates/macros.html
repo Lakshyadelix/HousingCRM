@@ -127,6 +127,7 @@
   {% endfor %}
 </ul>
 {% else %}<p class="empty">No documents yet.</p>{% endif %}
+<p class="muted"><small>Tenants with portal access can see the files on their own record, their leases, and their repairs.</small></p>
 {% if can_change %}
 <form method="post" action="/documents/upload" enctype="multipart/form-data" class="card upload-form">
   <input type="hidden" name="entity_type" value="{{ entity_type }}">
@@ -161,4 +162,37 @@
 <form method="post" action="{{ action }}" class="inline" data-confirm="{{ message }}">
   <button type="submit" class="{{ cls }}">{{ label }}</button>
 </form>
+{%- endmacro %}
+
+{# ------------------------------------------------------------ tenant portal (M12) #}
+{% macro portal_docs(docs) -%}
+{% if docs %}
+<ul class="doc-list">
+  {% for d in docs %}
+  <li class="doc">
+    {% if d.content_type.startswith('image/') %}
+      <a href="/portal/documents/{{ d.id }}"><img src="/portal/documents/{{ d.id }}" alt="{{ d.original_name }}" class="doc-thumb" loading="lazy"></a>
+    {% else %}<span class="doc-icon" aria-hidden="true">PDF</span>{% endif %}
+    <div class="doc-meta">
+      <a href="/portal/documents/{{ d.id }}?download=1">{{ d.original_name }}</a>
+      <small class="muted">{{ (d.size_bytes / 1024)|round(0)|int }} KB &middot; {{ d.uploaded_at[:10] }}</small>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="empty">No documents yet.</p>{% endif %}
+{%- endmacro %}
+
+{% macro portal_repairs(items) -%}
+{% if items %}
+<table class="card">
+  <thead><tr><th>Repair</th><th>Home</th><th>Reported</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for r in items %}
+    <tr><td><a href="/portal/repairs/{{ r.id }}">{{ r.title }}</a></td><td>{{ r.property_name }} — {{ r.unit_label }}</td>
+        <td>{{ r.reported_at[:10] }}</td><td>{{ badge(r.status) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No repairs to show.</p>{% endif %}
 {%- endmacro %}

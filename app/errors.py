@@ -37,3 +37,7 @@ class NotAuthenticated(AppError):
 
 class PermissionDenied(AppError):
     status_code = 403
+
+
+class StaffOnly(PermissionDenied):
+    """A tenant (portal login) asked for a staff page. Web pages redirect them to /portal."""

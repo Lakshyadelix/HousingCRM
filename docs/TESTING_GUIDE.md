@@ -1,11 +1,11 @@
-# HousingCRM: manual testing guide (M0 → M8)
+# HousingCRM: manual testing guide (M0 → M12)
 
 A click-by-click script for checking everything by hand, in the order it was built. Each step says **what to do**
 and **what you should see**. Tick the boxes as you go; anything that doesn't match is a bug, so note the step number.
 
-Total time is roughly 45–60 minutes. You can stop after any milestone.
+Total time is roughly 60–80 minutes. You can stop after any milestone.
 
-> The automated suite (145 tests) already covers these behaviours. This guide is for *you* to see them working and to judge the UX.
+> The automated suite (196 tests) already covers these behaviours. This guide is for *you* to see them working and to judge the UX.
 
 ---
 
@@ -17,11 +17,11 @@ Run each of these in PowerShell from the `CRM` folder.
   ```powershell
   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
   ```
-- [ ] **0.2** Run the automated tests. Expect `145 passed`.
+- [ ] **0.2** Run the automated tests. Expect `196 passed`.
   ```powershell
   .\.venv\Scripts\python.exe -m pytest
   ```
-- [ ] **0.3** Build a fresh demo database. Expect "Migrations applied: 001_initial_schema, 002_maintenance_notes" and "Demo data loaded."
+- [ ] **0.3** Build a fresh demo database. Expect "Migrations applied: 001_initial_schema, ... 005_tenant_portal" and "Demo data loaded."
   ```powershell
   .\.venv\Scripts\python.exe -m app.cli reset --yes
   ```
@@ -30,13 +30,14 @@ Run each of these in PowerShell from the `CRM` folder.
   .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
   ```
 
-**Demo logins** (local testing only). The passwords are in `DEMO_USERS` in [app/seed.py](../app/seed.py).
+**Demo logins** (local testing only). The passwords are in `DEMO_USERS` and `DEMO_TENANT_LOGIN` in [app/seed.py](../app/seed.py).
 
 | Role | Email |
 |---|---|
 | admin | `admin@example.com` |
 | manager | `manager@example.com` |
 | viewer | `viewer@example.com` |
+| tenant (portal) | `amara.okafor@example.com` |
 
 Tip: use a normal window for admin and a private/incognito window for the other roles, so you can stay logged in as two people at once.
 
@@ -189,6 +190,50 @@ Tip: use a normal window for admin and a private/incognito window for the other 
 
 ---
 
+## M9: Hosting (production + demo mode, on your PC)
+
+- [ ] **M9.1** Close your normal server, then run the one-line command under *Try production mode on your PC* in [DEPLOYMENT.md](DEPLOYMENT.md). Open <http://localhost:8100>.
+- [ ] **M9.2** You see the yellow demo banner, and the login page lists the manager, viewer and tenant demo logins (not admin).
+- [ ] **M9.3** Log in as manager. DevTools (F12) → **Network** → click the page request → **Response Headers** include `content-security-policy`, `x-frame-options: DENY` and `x-content-type-options: nosniff`. The **Console** shows no red CSP errors and the dashboard charts draw.
+- [ ] **M9.4** Try changing the manager's password (name → Account): you get "This is a shared demo account".
+- [ ] **M9.5** Log in as admin with the password you put in the command. Then stop the server (`Ctrl+C`), start it again, and any record you edited is back to the demo version.
+
+## M10: Email reminders (manager or admin)
+
+- [ ] **M10.1** Click **Outbox** in the top nav, then **Run reminders now**. The message says how many rent reminders and repair alerts were queued, and they show as *sent*.
+- [ ] **M10.2** Open a rent reminder: it's addressed to the tenant, shows the balance and the oldest unpaid date. The one to Amara also links to her portal statement (she has a portal login).
+- [ ] **M10.3** Open a repair alert: it went to the manager and admin, and links to the request.
+- [ ] **M10.4** Click **Run reminders now** again: 0 queued. Nothing is ever sent twice.
+- [ ] **M10.5** Open a lease in arrears: its **Emails** panel lists its reminder.
+- [ ] **M10.6** Log in as viewer: there's no Outbox link, and <http://localhost:8000/outbox> says 403.
+
+## M11: Documents (manager or admin)
+
+- [ ] **M11.1** Open Amara's lease: the **Documents** panel has `tenancy-agreement-amara-okafor.pdf`. Click it: it downloads and opens as a one-page PDF.
+- [ ] **M11.2** Open the repair "Damp patch after roof leak": the photo shows as a thumbnail; clicking it opens the image.
+- [ ] **M11.3** Upload a photo from your PC to any repair: it appears with your name, and the **History** panel shows "Document upload".
+- [ ] **M11.4** Rename a `.txt` file to `.pdf` and upload it: "Upload failed: Only PDF, PNG, JPEG or WebP files can be uploaded." (the content is checked, not the name).
+- [ ] **M11.5** Delete your uploaded photo (confirm the dialog): it disappears, and History shows "Document delete".
+- [ ] **M11.6** As viewer you can open files but there's no upload form or delete button.
+
+## M12: Tenant portal
+
+Use a private/incognito window for the tenant so you can stay logged in as staff in the other.
+
+- [ ] **M12.1** Log in as Amara (tenant login). You land on **My home**: "Hello, Amara", her tenancy with the balance in red, her kitchen tap repair, and her tenancy agreement. The nav has only My home / Repairs / Account.
+- [ ] **M12.2** Type <http://localhost:8000/tenants> in the address bar: you're sent back to the portal. Try <http://localhost:8000/portal/leases/2> (the Hughes' lease): "Page not found".
+- [ ] **M12.3** Click the tenancy card: the statement lists every charge and payment, newest first.
+- [ ] **M12.4** Open **Kitchen tap dripping**: you see the team's "plumber is booked" update, but not the internal note about the cost, nor "Request logged".
+- [ ] **M12.5** Send a message on that repair. In the staff window, open the same repair: your message is in the Work log with a *tenant* badge.
+- [ ] **M12.6** In the staff window, add a note with **Visible to tenant** ticked and another without. In the tenant window, refresh: only the ticked one appears.
+- [ ] **M12.7** Tenant: **Report a repair** → a summary, tick *emergency* → **Send to the team**. Staff: it's on the Maintenance board as an *emergency* reported by Amara.
+- [ ] **M12.8** Staff (manager): open tenant **Ben Hughes** → **Portal access** → **Invite to portal**. The panel shows *Invited*, and the **Emails** panel lists the invitation.
+- [ ] **M12.9** Open that email (or Outbox → the invitation) and copy the link. Log out of the private window and open the link there. Choose a password (try mismatched ones first: you get an error). You land in Ben's portal with his lease and the boiler repair, and nothing of Amara's.
+- [ ] **M12.10** Open the same link again: "This link doesn't work".
+- [ ] **M12.11** Staff: **Switch off access** for Ben. Ben's window: refresh, and you're sent to the login page. Switch it back on and Ben can log in again.
+- [ ] **M12.12** Admin: **Users** doesn't list Amara or Ben; portal logins are only managed from tenant pages.
+- [ ] **M12.13** Tenant → **Account**: change the password (needs the current one). Then log in with the new one.
+
 ## Finish
 
 - [ ] Reset to clean demo data when you're done:
@@ -198,7 +243,8 @@ Tip: use a normal window for admin and a private/incognito window for the other 
 - [ ] Tick the **Manual** boxes in [MILESTONES.md](../MILESTONES.md) for each milestone that passed.
 
 ## Known limitations (by design, for now)
-- Not built for the public internet yet. Before hosting: set `HOUSINGCRM_SECRET_KEY`, use HTTPS with `HOUSINGCRM_COOKIE_SECURE=true`, and remove or re-password the demo users.
+- The hosted demo (M9) resets on every restart, and so do its uploads. For real use, follow *Running it for real* in [DEPLOYMENT.md](DEPLOYMENT.md) and remove or re-password the demo users.
+- Locally, emails only go to the Outbox. Real sending needs SMTP settings and a daily `send-reminders` schedule.
 - Rent charges are created when someone clicks *Generate*, activates a lease, or runs `generate-rent` (schedule it daily). There is no built-in timer.
 - The dashboard uses fixed 12-month and 90-day windows; only the JSON API accepts a custom `as_of` date.
 - Chart.js and HTMX load from a CDN. Without internet the charts don't draw and search needs the Search button, but everything else works.

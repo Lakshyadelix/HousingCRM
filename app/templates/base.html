@@ -14,7 +14,18 @@
 <body>
 <header class="topbar">
   <a class="brand" href="/">HousingCRM</a>
-  {% if user %}
+  {% if user and user.is_tenant %}
+  <nav class="mainnav">
+    {% for href, label in [("/portal", "My home"), ("/portal/repairs", "Repairs"), ("/portal/account", "Account")] %}
+      <a href="{{ href }}"{% if request.url.path == href or (href != '/portal' and request.url.path.startswith(href)) %} class="active"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="usermenu">
+    <a href="/portal/account">{{ user.full_name }}</a>
+    <span class="badge badge-tenant">tenant</span>
+    <form method="post" action="/logout" class="inline"><button type="submit" class="linkbtn">Log out</button></form>
+  </div>
+  {% elif user %}
   <nav class="mainnav">
     {% set nav = [
       ("/dashboard", "Dashboard"),
@@ -53,7 +64,7 @@
   {% block content %}{% endblock %}
 </main>
 
-<footer class="footer">{{ settings.app_name }} v{{ version }} · <a href="/docs">API docs</a></footer>
+<footer class="footer">{{ settings.app_name }} v{{ version }}{% if not (user and user.is_tenant) %} · <a href="/docs">API docs</a>{% endif %}</footer>
 {% block scripts %}{% endblock %}
 </body>
 </html>

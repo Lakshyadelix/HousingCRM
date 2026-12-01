@@ -86,10 +86,12 @@ def update(conn: sqlite3.Connection, request_id: int, data: dict) -> None:
 
 def notes(conn: sqlite3.Connection, request_id: int) -> list[dict]:
     return base.fetch_all(conn, """
-        SELECT n.*, u.full_name AS user_name FROM maintenance_notes n
+        SELECT n.*, u.full_name AS user_name, u.role AS user_role FROM maintenance_notes n
         LEFT JOIN users u ON u.id = n.user_id
         WHERE n.request_id = ? ORDER BY n.created_at, n.id""", (request_id,))
 
 
-def add_note(conn: sqlite3.Connection, request_id: int, user_id: int | None, body: str) -> int:
-    return base.insert(conn, "maintenance_notes", {"request_id": request_id, "user_id": user_id, "body": body})
+def add_note(conn: sqlite3.Connection, request_id: int, user_id: int | None, body: str,
+             visible_to_tenant: bool = False) -> int:
+    return base.insert(conn, "maintenance_notes", {"request_id": request_id, "user_id": user_id, "body": body,
+                                                   "visible_to_tenant": 1 if visible_to_tenant else 0})

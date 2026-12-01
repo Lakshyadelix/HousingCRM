@@ -46,6 +46,9 @@ def _render(name: str, **context) -> tuple[str, str]:
     return subject, body.lstrip("\n")
 
 
+render_email = _render  # public name, used by other services (e.g. portal invitations)
+
+
 @dataclass
 class ReminderRun:
     rent_queued: int = 0
@@ -70,14 +73,17 @@ def queue_rent_reminders(conn: sqlite3.Connection, settings: Settings, as_of: da
         if stage is None:
             continue
         tenant = base.fetch_one(conn, """
-            SELECT t.first_name, t.last_name, t.email FROM lease_tenants lt JOIN tenants t ON t.id = lt.tenant_id
+            SELECT t.first_name, t.last_name, t.email,
+                   EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = t.id AND u.is_active = 1) AS has_portal
+            FROM lease_tenants lt JOIN tenants t ON t.id = lt.tenant_id
             WHERE lt.lease_id = ? ORDER BY lt.is_primary DESC, t.id LIMIT 1""", (row["lease_id"],))
         if not tenant or not tenant["email"]:
             run.skipped_no_email.append(f"Lease #{row['lease_id']} ({row['tenant_names']})")
             continue
         subject, body = _render(
             "rent_reminder.txt", stage=REMINDER_STAGES[stage], tenant=tenant, lease=row,
-            balance=format_money(row["balance_minor"], settings.currency), app_name=settings.app_name)
+            balance=format_money(row["balance_minor"], settings.currency), app_name=settings.app_name,
+            portal_link=f"{settings.base_url}/portal/leases/{row['lease_id']}" if tenant["has_portal"] else None)
         if outbox_repo.enqueue(conn, {
             "kind": "rent_arrears", "dedupe_key": f"rent:{row['lease_id']}:{row['oldest_unpaid']}:{stage}",
             "to_address": tenant["email"], "subject": subject, "body": body,
@@ -116,6 +122,10 @@ def deliver(conn: sqlite3.Connection, settings: Settings, run: ReminderRun | Non
         else:
             with conn:
                 outbox_repo.mark_sent(conn, msg["id"])
+                if msg["kind"] == "portal_invite" and mailer.name != "outbox":
+                    # Once really emailed, the set-password link has no business sitting in our
+                    # database where any staff member could read and use it.
+                    outbox_repo.redact_links(conn, msg["id"])
             run.sent += 1
     return run
 

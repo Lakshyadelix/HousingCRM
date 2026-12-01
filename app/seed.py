@@ -85,12 +85,16 @@ DEMO_USERS = [
 
 # In demo mode these shared accounts are shown on the login page. Admin is never shared:
 # its password comes from HOUSINGCRM_ADMIN_PASSWORD (see config.py).
-PUBLIC_DEMO_EMAILS = frozenset({"manager@example.com", "viewer@example.com"})
+# M12: one tenant (Amara Okafor) gets a portal login so the portal can be tried straight away.
+DEMO_TENANT_LOGIN = ("amara.okafor@example.com", "tenant-demo-pass")
+
+PUBLIC_DEMO_EMAILS = frozenset({"manager@example.com", "viewer@example.com", DEMO_TENANT_LOGIN[0]})
 
 
 def demo_logins() -> list[dict]:
     """The shared demo accounts, for the login page in demo mode."""
-    return [{"email": e, "role": r, "password": p} for e, _, r, p in DEMO_USERS if e in PUBLIC_DEMO_EMAILS]
+    staff = [{"email": e, "role": r, "password": p} for e, _, r, p in DEMO_USERS if e in PUBLIC_DEMO_EMAILS]
+    return staff + [{"email": DEMO_TENANT_LOGIN[0], "role": "tenant (portal)", "password": DEMO_TENANT_LOGIN[1]}]
 
 
 def seed_users(conn: sqlite3.Connection, admin_password: str | None = None) -> int:
@@ -187,9 +191,29 @@ def seed(conn: sqlite3.Connection, admin_password: str | None = None, upload_dir
             if part and unpaid:
                 conn.execute("INSERT INTO payments (lease_id, paid_on, amount_minor, method, reference) "
                              "VALUES (?, ?, ?, 'card', 'part payment')", (lease_id, date.today().isoformat(), part))
+    seed_portal(conn)
     if upload_dir is not None:
         seed_documents(conn, upload_dir)
     return True
+
+
+def seed_portal(conn: sqlite3.Connection) -> None:
+    """Amara's portal login, and a work-log note the team has shared with her."""
+    from app.security import hash_password
+
+    email, password = DEMO_TENANT_LOGIN
+    tenant_id = conn.execute("SELECT id FROM tenants WHERE email = ?", (email,)).fetchone()[0]
+    manager = conn.execute("SELECT id FROM users WHERE email = 'manager@example.com'").fetchone()
+    tap = conn.execute("SELECT id FROM maintenance_requests WHERE title = 'Kitchen tap dripping'").fetchone()[0]
+    with conn:
+        conn.execute("INSERT INTO users (email, full_name, role, tenant_id, password_hash) "
+                     "VALUES (?, 'Amara Okafor', 'tenant', ?, ?)", (email, tenant_id, hash_password(password)))
+        conn.execute("INSERT INTO maintenance_notes (request_id, user_id, body, visible_to_tenant) VALUES (?, ?, ?, 1)",
+                     (tap, manager[0] if manager else None,
+                      "Thanks for reporting this. A plumber is booked for Thursday morning; "
+                      "please make sure someone can let them in."))
+        conn.execute("INSERT INTO maintenance_notes (request_id, user_id, body) VALUES (?, ?, ?)",
+                     (tap, manager[0] if manager else None, "Internal: washer job, should be under GBP 60."))
 
 
 def seed_documents(conn: sqlite3.Connection, upload_dir) -> None:

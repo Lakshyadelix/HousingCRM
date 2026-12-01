@@ -167,3 +167,12 @@ form.inline { display: inline; }
             font-size: .8rem; background: var(--danger-bg); color: var(--danger); }
 .doc-meta { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .upload-form { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: 1rem; }
+
+/* M12 tenant portal */
+.badge-tenant, .badge-shared, .badge-invited { background: var(--info-bg); color: var(--primary); }
+.badge-disabled, .badge-invite_expired { background: var(--border); color: var(--muted); }
+.portal-lease { display: flex; flex-direction: column; gap: .3rem; color: var(--text); text-decoration: none; }
+.portal-lease:hover { border-color: var(--primary); }
+.portal-balance { font-size: 1.6rem; }
+.portal-balance.owed { color: var(--danger); }
+.portal-panel .actions { margin-top: .6rem; }

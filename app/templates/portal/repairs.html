@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Repairs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Repairs</h1>
+  {% if can_report %}<div class="actions"><a class="btn" href="/portal/repairs/new">Report a repair</a></div>{% endif %}
+</div>
+<p class="muted">Repairs you reported, and repairs logged for your home during your tenancy.</p>
+{{ m.portal_repairs(repairs) }}
+{% endblock %}

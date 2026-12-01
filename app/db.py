@@ -112,14 +112,25 @@ def migrate(conn: sqlite3.Connection, directory: Path = MIGRATIONS_DIR) -> list[
             f"{sql}\n"
             "INSERT INTO schema_migrations (version, name) "
             f"VALUES ('{migration.version}', '{migration.name}');\n"
-            "COMMIT;"
         )
+        # Foreign keys go OFF while a migration runs (this PRAGMA only works outside a
+        # transaction), so a migration may rebuild a table that others reference — the
+        # SQLite-documented way to change a CHECK constraint (see 005_tenant_portal.sql).
+        # Before committing we ask SQLite to verify every reference is still valid.
+        conn.execute("PRAGMA foreign_keys = OFF")
         try:
             conn.executescript(script)
+            broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if broken:
+                first = dict(broken[0])
+                raise sqlite3.IntegrityError(f"{len(broken)} broken foreign key reference(s), e.g. {first}")
+            conn.execute("COMMIT")
         except sqlite3.Error as exc:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")
             raise MigrationError(f"Migration {migration.name} failed and was rolled back: {exc}") from exc
+        finally:
+            conn.execute("PRAGMA foreign_keys = ON")
 
         log.info("Applied migration %s", migration.name)
         ran.append(migration.name)

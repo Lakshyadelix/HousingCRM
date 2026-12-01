@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Set up your portal{% endblock %}
+{% block content %}
+<div class="login-box card">
+{% if invite %}
+  <h1>Welcome, {{ invite.full_name.split(' ')[0] }}</h1>
+  <p>Choose a password for your tenant portal. You'll log in with <strong>{{ invite.email }}</strong>.</p>
+  {% if errors %}<div class="alert" role="alert">{% for k, v in errors.items() %}{{ v }}<br>{% endfor %}</div>{% endif %}
+  <form method="post" action="/portal/setup/{{ token }}" novalidate>
+    {{ m.input("password", "New password", {}, errors, type="password", required=true, help="At least 8 characters.") }}
+    {{ m.input("confirm_password", "Confirm password", {}, errors, type="password", required=true) }}
+    <p><button type="submit" class="btn">Set password and continue</button></p>
+  </form>
+{% else %}
+  <h1>This link doesn't work</h1>
+  <p>It may have been used already, replaced by a newer invitation, or expired.</p>
+  <p>If you've already set your password, <a href="/login">log in here</a>. Otherwise, ask your letting
+     agent to send a new invitation.</p>
+{% endif %}
+</div>
+{% endblock %}

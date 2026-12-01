@@ -18,7 +18,7 @@ from typing import Annotated
 from fastapi import Depends, Request, Response
 
 from app.db import connect
-from app.errors import NotAuthenticated, PermissionDenied
+from app.errors import NotAuthenticated, PermissionDenied, StaffOnly
 from app.repositories import users as user_repo
 from app.security import CurrentUser, can, password_fingerprint, sign, unsign
 
@@ -70,28 +70,42 @@ def current_user_optional(request: Request, conn: DB) -> CurrentUser | None:
         # Re-check the database on every request: deactivated users and changed
         # passwords take effect immediately, not when the cookie expires.
         if row and row["is_active"] and payload.get("fp") == password_fingerprint(row["password_hash"]):
-            user = CurrentUser(id=row["id"], email=row["email"], full_name=row["full_name"], role=row["role"])
+            user = CurrentUser(id=row["id"], email=row["email"], full_name=row["full_name"], role=row["role"],
+                               tenant_id=row["tenant_id"])
     request.state.user = user
     return user
 
 
-def require_user(user: Annotated[CurrentUser | None, Depends(current_user_optional)]) -> CurrentUser:
+def require_login(user: Annotated[CurrentUser | None, Depends(current_user_optional)]) -> CurrentUser:
+    """Anyone logged in: staff OR tenant."""
     if user is None:
         raise NotAuthenticated("Please log in.")
+    return user
+
+
+def require_user(user: Annotated[CurrentUser, Depends(require_login)]) -> CurrentUser:
+    """A logged-in STAFF member. Every staff router depends on this (see PROTECTED_ROUTERS in
+    main.py), so the staff/tenant wall is one check in one place, not something each route
+    must remember."""
+    if not can(user.role, "view"):
+        raise StaffOnly("This part of HousingCRM is for staff. Your tenant portal is at /portal.")
     return user
 
 
 def require(permission: str):
     """Dependency factory: require("edit") -> a dependency that checks that permission."""
 
-    def checker(user: Annotated[CurrentUser, Depends(require_user)]) -> CurrentUser:
+    def checker(user: Annotated[CurrentUser, Depends(require_login)]) -> CurrentUser:
         if not can(user.role, permission):
+            if user.is_tenant:
+                raise StaffOnly("This part of HousingCRM is for staff. Your tenant portal is at /portal.")
             raise PermissionDenied(f"Your role ({user.role}) doesn't allow this action.")
         return user
 
     return checker
 
 
-User = Annotated[CurrentUser, Depends(require_user)]          # any logged-in user
+User = Annotated[CurrentUser, Depends(require_user)]          # any logged-in STAFF user
 Editor = Annotated[CurrentUser, Depends(require("edit"))]     # manager or admin
 Admin = Annotated[CurrentUser, Depends(require("admin"))]     # admin only
+PortalUser = Annotated[CurrentUser, Depends(require("portal"))]  # a tenant, in their portal

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/portal/repairs">Repairs</a> / #{{ item.id }}</p>
+<h1>{{ item.title }} {{ m.badge(item.status) }}</h1>
+<section class="card">
+  <dl class="details">
+    <dt>Home</dt><dd>{{ item.property_name }} — {{ item.unit_label }}</dd>
+    <dt>Reported</dt><dd>{{ item.reported_at[:16]|replace('T', ' ') }} UTC{% if item.tenant_name %} by {{ item.tenant_name }}{% endif %}</dd>
+    <dt>Type</dt><dd>{{ item.category|label }}{% if item.priority == 'emergency' %} · {{ m.badge('emergency') }}{% endif %}</dd>
+    {% if item.assigned_to %}<dt>Who's fixing it</dt><dd>{{ item.assigned_to }}</dd>{% endif %}
+    {% if item.resolved_at %}<dt>Fixed</dt><dd>{{ item.resolved_at[:10] }}</dd>{% endif %}
+    <dt>Details</dt><dd class="pre">{{ item.description or '—' }}</dd>
+  </dl>
+</section>
+
+<h2 id="updates">Updates</h2>
+<ul class="timeline card">
+  {% for n in notes %}
+  <li><div class="meta">{{ n.created_at[:16]|replace('T', ' ') }} UTC ·
+      {% if n.user_id == user.id %}You{% elif n.user_role == 'tenant' %}{{ n.user_name }}{% else %}{{ n.user_name or 'Lettings team' }} (lettings team){% endif %}</div>{{ n.body }}</li>
+  {% else %}
+  <li class="empty">No updates yet. The team will post here as the repair progresses.</li>
+  {% endfor %}
+</ul>
+{% if item.status not in ('closed', 'cancelled') %}
+<form method="post" action="/portal/repairs/{{ item.id }}/comments" class="filters">
+  <input name="body" placeholder="Send a message to the team…" aria-label="Message" required maxlength="2000" style="flex:1">
+  <button type="submit" class="btn secondary">Send</button>
+</form>
+{% endif %}
+
+<h2>Photos and files</h2>
+{{ m.portal_docs(documents) }}
+{% if uploads_off %}
+<p class="muted"><small>Uploading is switched off in the public demo.</small></p>
+{% elif item.status not in ('closed', 'cancelled') %}
+<form method="post" action="/portal/repairs/{{ item.id }}/photos" enctype="multipart/form-data" class="card upload-form">
+  <input type="file" name="file" accept="image/png,image/jpeg,image/webp,application/pdf" required aria-label="Photo to upload">
+  <button type="submit" class="btn small">Upload photo</button>
+  <small class="muted">PNG, JPEG, WebP or PDF, up to {{ settings.max_upload_mb }} MB.</small>
+</form>
+{% endif %}
+{% endblock %}

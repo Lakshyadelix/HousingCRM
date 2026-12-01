@@ -299,3 +299,51 @@ Dashboards are just `GROUP BY` queries with nice presentation. Every KPI is one 
 - **Logging:** one line per request (method, path, status, duration, user) answers "what happened at 14:03?".
   Unexpected errors log a full traceback with a short **reference code**. The user sees only the code, so they can report it and you can find the exact log entry, while internals stay private.
 - **Exit codes:** CLI commands return non-zero on failure, so a scheduled task (for example nightly `backup` + `generate-rent`) can alert you when something goes wrong.
+
+---
+
+## 12. Going to production: secrets, headers & proxies (M9)
+
+- **Configuration comes from the environment**, not the code. The same code runs on your PC and on the host; only the variables differ.
+  Production *refuses to start* with a weak secret key: failing loudly beats running insecurely.
+- **Security headers** turn on protections already built into browsers. The most important is the **Content-Security-Policy**: it lists where scripts
+  may come from (`/static` and one CDN). If an attacker ever got HTML into a page, their inline `<script>` wouldn't run. That's why the templates contain no inline JavaScript.
+- **Reverse proxies:** on a host, visitors talk HTTPS to the host's proxy, which forwards plain HTTP to the app with `X-Forwarded-For` / `-Proto` headers.
+  The app must trust those headers *only* from the proxy, otherwise anyone could fake their IP in the audit log.
+- **Ephemeral disks:** free hosts wipe the disk on restart, so the demo re-seeds itself on every start. Real deployments need a persistent disk (or a database server) and off-site backups.
+
+## 13. Sending email reliably: the outbox pattern (M10)
+
+- **Don't send email in the middle of a business transaction.** If the mail server is slow, the user waits; if the transaction then rolls back, the email has already gone.
+  Instead, write an `outbox_emails` row *inside* the transaction, and deliver queued rows afterwards. This is the **transactional outbox** pattern.
+- **Idempotency:** scheduled jobs get run twice (a retry, a double-click, two servers). Each message has a unique `dedupe_key` and is inserted with
+  `INSERT OR IGNORE`, so a second run changes nothing. The key encodes *why* it was sent (lease, oldest unpaid date, stage), so a genuinely new debt gets a new key.
+- **Retries with a limit:** a failed send is marked `failed` with the error and tried again next run, up to 5 attempts. Then a human looks.
+- **Emails are plain text from templates**, with HTML escaping off (it's not HTML) and strict undefined variables (a typo should crash a test, not send "Dear ,").
+
+## 14. File uploads without getting hacked (M11)
+
+- **Never trust the filename.** It decides nothing: the stored name is random (so `../../app/main.py` can't overwrite code), and the original name is only displayed.
+- **Never trust the declared type.** The browser's `Content-Type` is whatever the uploader says. We read the first bytes ("magic numbers": `%PDF-`, `\x89PNG` ...) and allow only PDF, PNG, JPEG and WebP.
+- **Limit the size while reading**, not after: we read at most *limit + 1* bytes, so a 5 GB upload can't fill the disk or memory.
+- **Serve files defensively:** `X-Content-Type-Options: nosniff` (the browser mustn't guess the type) and `Content-Security-Policy: sandbox` (even a booby-trapped file can't run script as our site). PDFs download instead of opening inline.
+- **Files and rows must agree.** Upload writes the file first, then the row (and deletes the file if the row fails). Delete removes the row first, then the file.
+  A crash can leave an unused file behind, which is harmless; it can never leave a row pointing at nothing.
+- **Polymorphic links:** one `documents` table serves tenants, leases and repairs via `entity_type` + `entity_id`. Simpler than three tables, but the database can't enforce the link, so the service checks the parent exists.
+
+## 15. Multi-tenant data: showing each customer only their own records (M12)
+
+- **Two kinds of user, one login system.** Tenants are rows in `users` with role `tenant` and a `tenant_id`. A CHECK constraint guarantees
+  tenant logins have a tenant record and staff logins don't.
+- **Changing a CHECK constraint in SQLite** means rebuilding the table: create `users_new`, copy the rows with the same ids, drop `users`, rename.
+  Other tables that reference `users(id)` keep pointing at the same people because the ids didn't change. Foreign keys are switched off during the rebuild
+  and `PRAGMA foreign_key_check` must come back clean before the migration commits.
+- **The wall is one check in one place:** every staff router depends on `require_user`, which needs the staff-only "view" permission. Forgetting a check
+  on one new route can't expose staff pages, and a test walks every route to prove it.
+- **IDOR** (insecure direct object reference) is the classic multi-tenant bug: `/portal/leases/7` works, so the attacker tries `/portal/leases/8`.
+  The fix is to never load by id alone: every portal query says "lease 8 **and** this tenant is on it". A miss is a 404, not a 403, so it doesn't even confirm lease 8 exists.
+- **Scope by time, not just place:** a flat has many tenants over the years. Repairs are visible only if the tenant reported them or they were logged during the tenant's lease.
+- **Internal by default:** staff notes are private unless ticked *Visible to tenant*. Defaults should fail safe.
+- **Invitation tokens:** 32 random bytes in the link; only the SHA-256 is stored (a stolen backup can't be used to log in); single use, enforced
+  atomically with `UPDATE ... WHERE used_at IS NULL`; 7-day expiry; a new invite deletes the old ones. Secrets also leak through logs, so the request
+  log replaces the token with `[token]` and the host runs uvicorn without its own access log.

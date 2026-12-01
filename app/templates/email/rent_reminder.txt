@@ -13,7 +13,10 @@ Please contact us as soon as possible so we can agree how to clear the balance.
   Balance owed:        {{ balance }}
   Oldest unpaid since: {{ lease.oldest_unpaid }} ({{ lease.days_overdue }} days ago)
 
-If you have already paid, thank you, and please ignore this message (payments can take a
+{% if portal_link %}You can see your full statement any time in your tenant portal:
+  {{ portal_link }}
+
+{% endif %}If you have already paid, thank you, and please ignore this message (payments can take a
 day or two to appear). If you are having difficulty paying, please get in touch: we would
 much rather hear from you early.
 

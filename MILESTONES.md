@@ -3,7 +3,7 @@
 Each milestone adds one **layer of how a CRM works**, ships with automated tests, and has a short manual
 check you can do in the browser. A milestone is done only when its automated tests pass and you have run the manual checks yourself.
 
-> **Status (2026-12-01):** M2–M8 were built in one session, each with passing automated tests (154 in total, including M9) and its own git commit. The manual checks below are left unticked for you to run; [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) walks through all of them step by step, from M0.
+> **Status (2026-12-01):** M2–M12 were built with passing automated tests (196 in total) and a git commit each. The manual checks below are left unticked for you to run; [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) walks through all of them step by step, from M0.
 
 | # | Milestone | CRM concept you learn | Status |
 |---|---|---|---|
@@ -17,6 +17,9 @@ check you can do in the browser. A milestone is done only when its automated tes
 | M7 | Reporting dashboard | SQL aggregation, KPIs, charts | ✅ Built (2026-12-01), awaiting your manual check |
 | M8 | Import/export, backups & v1.0 | Data portability, operations, release | ✅ Built (2026-12-01), awaiting your manual check |
 | M9 | Hosting (free public demo) | Production config, secrets, security headers, reverse proxies, deploys | ✅ Code ready (2026-12-01); you create the GitHub/Render accounts |
+| M10 | Email reminders | Transactional outbox, idempotent jobs, retries | ✅ Built (2026-12-01), awaiting your manual check |
+| M11 | Document uploads | File storage, upload attacks, safe downloads | ✅ Built (2026-12-01), awaiting your manual check |
+| M12 | Tenant portal | Multi-tenant data scoping, IDOR, invitations, table rebuilds | ✅ Built (2026-12-01), awaiting your manual check |
 
 Run every test so far with:
 ```powershell
@@ -222,3 +225,57 @@ Run every test so far with:
 - [x] Checked locally in production + demo mode: charts and HTMX run under the CSP, and the real client IP is logged behind a proxy
 - [ ] Manual: the Render URL's `/health` is OK, the login page shows the demo logins, and admin works only with your private password
 
+---
+
+## M10: Email reminders ✅
+
+**Goal:** The CRM chases arrears and overdue repairs by itself, without ever sending the same email twice.
+
+**Deliverables**
+- [x] `outbox_emails` table (migration 003) with a unique de-duplication key per message
+- [x] Rent reminders at 3 / 14 / 30 days overdue to the primary tenant; overdue-repair alerts to managers and admins
+- [x] Delivery via `outbox` (local) or `smtp`; failures recorded and retried up to 5 times
+- [x] Outbox page, *Run reminders now*, emails on record pages, `send-reminders` CLI
+
+**Automated tests:** `tests/test_m10_reminders.py` (12 tests)
+
+**Acceptance tests**
+- [x] Automated: each stage is sent once; running twice sends nothing new; tenants without email are reported; failed sends retry
+- [ ] Manual: click *Run reminders now* and read the rent reminder and repair alert in the Outbox
+
+---
+
+## M11: Document uploads ✅
+
+**Goal:** Keep the tenancy agreement and repair photos with the records they belong to, safely.
+
+**Deliverables**
+- [x] `documents` table (migration 004) and a Documents panel on tenant, lease and maintenance pages
+- [x] Type checked from file contents; random stored names; size limit; sandboxed downloads
+- [x] Upload/delete audited; backups and restores include the files; demo seeds a PDF and a photo
+
+**Automated tests:** `tests/test_m11_documents.py` (12 tests)
+
+**Acceptance tests**
+- [x] Automated: a web page renamed `.pdf` is refused; `../../` names are cleaned; viewers can't upload; backup → restore brings files back
+- [ ] Manual: upload a photo to a repair and a PDF to a lease, preview and download them, then delete one
+
+---
+
+## M12: Tenant portal ✅
+
+**Goal:** Tenants log in to see their balance, report repairs and follow them, and can never see anyone else's records.
+
+**Deliverables**
+- [x] Migration 005: `tenant` role + `tenant_id` on users (table rebuild), `visible_to_tenant` on notes, `portal_invites`
+- [x] Staff-only wall on every staff route; tenants are redirected to `/portal`
+- [x] Invite by email (hashed, single-use, expiring token), resend, switch access off/on
+- [x] Portal: tenancies and balances, statement, repairs (report, follow, message, photos), documents, password change
+- [x] Shared vs internal work-log notes; portal link in rent reminders; demo tenant login for Amara
+
+**Automated tests:** `tests/test_m12_portal.py` (19 tests)
+
+**Acceptance tests**
+- [x] Automated: a tenant is refused by every staff route; other tenants' ids give 404; a tenant can't log a repair on another flat; the previous tenant's repairs are hidden; internal notes never show; invite links are single-use, expire, and are cancelled by a re-invite; the users table rebuild keeps everyone and every reference
+- [x] Checked in the browser (demo mode): Amara's portal, reporting a repair and messaging, inviting Ben from the staff side and setting his password from the emailed link
+- [ ] Manual: run the M12 steps in [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)
