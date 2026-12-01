@@ -27,6 +27,7 @@
     {% for href, label in nav %}
       <a href="{{ href }}"{% if request.url.path.startswith(href) %} class="active"{% endif %}>{{ label }}</a>
     {% endfor %}
+    <a href="/data"{% if request.url.path.startswith('/data') %} class="active"{% endif %}>Data</a>
     {% if user.is_admin %}
       <a href="/users"{% if request.url.path.startswith('/users') %} class="active"{% endif %}>Users</a>
       <a href="/audit"{% if request.url.path.startswith('/audit') %} class="active"{% endif %}>Audit</a>

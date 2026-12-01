@@ -4,7 +4,8 @@
 {% block content %}
 <div class="page-head">
   <h1>Tenants</h1>
-  {% if user.can_edit %}<a class="btn" href="/tenants/new">+ New tenant</a>{% endif %}
+  <div class="actions"><a class="btn secondary small" href="/export/tenants.csv">Export CSV</a>
+  {% if user.can_edit %}<a class="btn" href="/tenants/new">+ New tenant</a>{% endif %}</div>
 </div>
 
 {# Live search: HTMX re-requests this same page as you type and swaps in just #results. #}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Import & export{% endblock %}
+{% block content %}
+<h1>Import &amp; export</h1>
+
+<div class="grid-2">
+<section class="card">
+  <h2>Export to CSV</h2>
+  <p class="muted">Opens in Excel, LibreOffice or Google Sheets. Money columns are in {{ settings.currency }} (pounds, not pence).</p>
+  <ul>
+    {% for kind in exports %}<li><a href="/export/{{ kind }}.csv">{{ kind|label }}</a></li>{% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Import from CSV</h2>
+  {% if user.can_edit %}
+  <p class="muted">Download a template, fill it in, then upload it. Good rows are saved; bad rows are listed below with the reason. Tick <em>dry run</em> to check a file without saving anything.</p>
+  <p>Templates: {% for kind in importers %}<a href="/import/template/{{ kind }}.csv">{{ kind }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>
+  {% if import_error %}<div class="alert" role="alert">{{ import_error }}</div>{% endif %}
+  <form method="post" action="/import" enctype="multipart/form-data" class="form-grid">
+    <div class="field"><label for="i-kind">Importing</label>
+      <select id="i-kind" name="kind">{% for kind in importers %}<option value="{{ kind }}">{{ kind|label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="i-file">CSV file</label><input id="i-file" type="file" name="file" accept=".csv,text/csv" required></div>
+    <div class="field"><label class="inline-check"><input type="checkbox" name="dry_run"> Dry run (validate only)</label></div>
+    <div class="form-actions"><button type="submit" class="btn">Upload</button></div>
+  </form>
+  {% else %}
+  <p class="muted">Importing needs a manager or admin account.</p>
+  {% endif %}
+</section>
+</div>
+
+{% if result %}
+<section class="card">
+  <h2>Import result{% if result.dry_run %} (dry run — nothing saved){% endif %}</h2>
+  <p><strong>{{ result.created }}</strong> of {{ result.total }} {{ result.kind }} {{ 'would be imported' if result.dry_run else 'imported' }}{% if result.failed %}, <strong>{{ result.failed }}</strong> row{{ 's' if result.failed != 1 }} rejected{% endif %}.</p>
+  {% if result.errors %}
+  <table>
+    <thead><tr><th>Line</th><th>Problem</th></tr></thead>
+    <tbody>{% for e in result.errors %}
+      <tr class="overdue"><td>{{ e.line }}</td><td>{% for f, msg in e.errors.items() %}<strong>{{ f }}</strong>: {{ msg }}{{ '; ' if not loop.last }}{% endfor %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if user.is_admin %}
+<section class="card">
+  <h2>Backup</h2>
+  <p class="muted">Downloads a consistent snapshot of the whole database (a single <code>.db</code> file), taken safely while the app is running. A copy is also kept in <code>data/backups/</code>. Restore from the command line: <code>python -m app.cli restore FILE --yes</code>.</p>
+  <a class="btn secondary" href="/admin/backup">Download backup</a>
+</section>
+{% endif %}
+{% endblock %}

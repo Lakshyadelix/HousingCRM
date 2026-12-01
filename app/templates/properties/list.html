@@ -4,7 +4,8 @@
 {% block content %}
 <div class="page-head">
   <h1>Properties</h1>
-  {% if user.can_edit %}<a class="btn" href="/properties/new">+ New property</a>{% endif %}
+  <div class="actions"><a class="btn secondary small" href="/export/properties.csv">Export CSV</a>
+  {% if user.can_edit %}<a class="btn" href="/properties/new">+ New property</a>{% endif %}</div>
 </div>
 <form class="filters" method="get" action="/properties"
       hx-get="/properties" hx-target="#results" hx-select="#results" hx-swap="outerHTML"

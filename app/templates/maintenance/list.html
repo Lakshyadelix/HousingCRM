@@ -6,6 +6,7 @@
   <h1>Maintenance</h1>
   <div class="actions">
     <a class="btn secondary small" href="?view={{ 'list' if view == 'board' else 'board' }}">{{ 'List view' if view == 'board' else 'Board view' }}</a>
+    <a class="btn secondary small" href="/export/maintenance.csv">Export CSV</a>
     {% if user.can_edit %}<a class="btn" href="/maintenance/new">+ Log request</a>{% endif %}
   </div>
 </div>

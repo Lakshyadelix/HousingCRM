@@ -12,6 +12,8 @@ Request lifecycle (the same in every web CRM):
 from __future__ import annotations
 
 import logging
+import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
@@ -38,6 +40,7 @@ from app.routes.api import tenants as api_tenants
 from app.routes.web import audit as web_audit
 from app.routes.web import auth as web_auth
 from app.routes.web import dashboard as web_dashboard
+from app.routes.web import data as web_data
 from app.routes.web import leases as web_leases
 from app.routes.web import maintenance as web_maintenance
 from app.routes.web import properties as web_properties
@@ -47,10 +50,10 @@ from app.web import render
 
 # Routers that require a logged-in user for EVERY route they contain.
 PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases, api_maintenance, api_reports,
-                     web_dashboard, web_tenants, web_properties, web_leases, web_maintenance, web_audit)
+                     web_dashboard, web_tenants, web_properties, web_leases, web_maintenance, web_data, web_audit)
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("housingcrm")
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -118,6 +121,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             errors.setdefault(loc[0] if loc else "__all__", err["msg"])
         return JSONResponse({"detail": "Please fix the highlighted fields.", "errors": errors}, status_code=422)
 
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception):
+        """A bug: log the full traceback with a short reference, show the user a calm page with that reference."""
+        ref = uuid.uuid4().hex[:8]
+        log.exception("Unhandled error ref=%s on %s %s", ref, request.method, request.url.path)
+        if _is_api(request):
+            return JSONResponse({"detail": "Internal error", "reference": ref}, status_code=500)
+        try:
+            _attach_user(request)
+        except Exception:  # noqa: BLE001 - the error page must never fail itself
+            request.state.user = None
+        return render(request, "error.html", 500, code=500,
+                      message=f"Something went wrong on our side. It has been logged (reference {ref}).")
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):
         if _is_api(request) or request.url.path in ("/docs", "/openapi.json"):
@@ -127,6 +144,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return render(request, "error.html", exc.status_code, code=exc.status_code, message=message)
 
     # ------------------------------------------------------------ middleware
+    @app.middleware("http")
+    async def log_requests(request: Request, call_next):
+        """One log line per request: method, path, status, time taken. (Static files are skipped.)"""
+        start = time.perf_counter()
+        response = await call_next(request)
+        if not request.url.path.startswith("/static"):
+            user = getattr(getattr(request.state, "user", None), "email", "-")
+            log.info("%s %s -> %s in %.0fms user=%s", request.method, request.url.path, response.status_code,
+                     (time.perf_counter() - start) * 1000, user)
+        return response
+
     @app.middleware("http")
     async def remember_client_ip(request: Request, call_next):
         """Make the caller's IP available to the audit log without passing it everywhere."""
