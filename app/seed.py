@@ -1,0 +1,120 @@
+"""Demo data so there is something realistic to look at while building.
+
+Dates are relative to "today" so the data always looks current.
+Money is in minor units: 125000 = 1,250.00.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import date, timedelta
+
+
+def _d(days_from_today: int) -> str:
+    return (date.today() + timedelta(days=days_from_today)).isoformat()
+
+
+PROPERTIES = [
+    # name, address_line1, city, postcode, type
+    ("Riverside Court", "12 Wharf Road", "Manchester", "M3 4AB", "apartment_block"),
+    ("Oak Lane House", "7 Oak Lane", "Leeds", "LS6 2QT", "house"),
+    ("Station Lofts", "1 Station Approach", "Bristol", "BS1 6QF", "apartment_block"),
+]
+
+UNITS = [
+    # property index, label, bedrooms, market rent (minor), status
+    (0, "Flat 1", 1, 95000, "occupied"),
+    (0, "Flat 2", 2, 125000, "occupied"),
+    (0, "Flat 3", 2, 125000, "vacant"),
+    (0, "Flat 4", 3, 150000, "occupied"),
+    (1, "Whole house", 4, 180000, "occupied"),
+    (2, "Loft A", 1, 110000, "occupied"),
+    (2, "Loft B", 1, 110000, "unavailable"),
+    (2, "Loft C", 2, 140000, "vacant"),
+]
+
+TENANTS = [
+    # first, last, email, phone, status
+    ("Amara", "Okafor", "amara.okafor@example.com", "07700 900101", "active"),
+    ("Ben", "Hughes", "ben.hughes@example.com", "07700 900102", "active"),
+    ("Chloe", "Hughes", "chloe.hughes@example.com", "07700 900103", "active"),
+    ("Dev", "Patel", "dev.patel@example.com", "07700 900104", "active"),
+    ("Elena", "Rossi", "elena.rossi@example.com", "07700 900105", "active"),
+    ("Femi", "Adeyemi", "femi.adeyemi@example.com", "07700 900106", "active"),
+    ("Grace", "Liu", "grace.liu@example.com", "07700 900107", "prospect"),
+    ("Harry", "Walsh", None, "07700 900108", "former"),
+]
+
+LEASES = [
+    # unit index, [tenant indexes] (first = primary), start offset, length days, rent, deposit
+    (0, [0], -300, 365, 95000, 109600),
+    (1, [1, 2], -120, 365, 125000, 144200),
+    (3, [3], -540, None, 150000, 173000),  # rolling (no end date)
+    (4, [4], -60, 730, 180000, 207600),
+    (5, [5], -200, 365, 110000, 126900),
+]
+
+MAINTENANCE = [
+    # unit index, tenant index or None, title, category, priority, status
+    (0, 0, "Kitchen tap dripping", "plumbing", "low", "open"),
+    (1, 1, "Boiler not heating water", "heating", "emergency", "in_progress"),
+    (3, 3, "Bedroom socket sparking", "electrical", "high", "assigned"),
+    (4, 4, "Garden fence panel down", "structural", "medium", "resolved"),
+    (6, None, "Damp patch after roof leak", "structural", "high", "on_hold"),
+]
+
+
+def seed(conn: sqlite3.Connection) -> bool:
+    """Insert demo data. Returns False (and does nothing) if data already exists."""
+    if conn.execute("SELECT COUNT(*) FROM properties").fetchone()[0]:
+        return False
+
+    with conn:  # one transaction: all-or-nothing
+        property_ids = [
+            conn.execute(
+                "INSERT INTO properties (name, address_line1, city, postcode, property_type) "
+                "VALUES (?, ?, ?, ?, ?)",
+                row,
+            ).lastrowid
+            for row in PROPERTIES
+        ]
+
+        unit_ids = [
+            conn.execute(
+                "INSERT INTO units (property_id, label, bedrooms, market_rent_minor, status) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (property_ids[p], label, beds, rent, status),
+            ).lastrowid
+            for p, label, beds, rent, status in UNITS
+        ]
+
+        tenant_ids = [
+            conn.execute(
+                "INSERT INTO tenants (first_name, last_name, email, phone, status) VALUES (?, ?, ?, ?, ?)",
+                row,
+            ).lastrowid
+            for row in TENANTS
+        ]
+
+        for unit, tenants, start, length, rent, deposit in LEASES:
+            end = _d(start + length) if length else None
+            lease_id = conn.execute(
+                "INSERT INTO leases (unit_id, start_date, end_date, rent_minor, deposit_minor, status) "
+                "VALUES (?, ?, ?, ?, ?, 'active')",
+                (unit_ids[unit], _d(start), end, rent, deposit),
+            ).lastrowid
+            for position, t in enumerate(tenants):
+                conn.execute(
+                    "INSERT INTO lease_tenants (lease_id, tenant_id, is_primary) VALUES (?, ?, ?)",
+                    (lease_id, tenant_ids[t], 1 if position == 0 else 0),
+                )
+
+        for unit, tenant, title, category, priority, status in MAINTENANCE:
+            conn.execute(
+                "INSERT INTO maintenance_requests "
+                "(unit_id, reported_by_tenant_id, title, category, priority, status) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (unit_ids[unit], tenant_ids[tenant] if tenant is not None else None,
+                 title, category, priority, status),
+            )
+    return True
