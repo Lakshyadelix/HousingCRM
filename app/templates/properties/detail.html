@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "macros.html" as m %}
+{% import "macros.html" as m with context %}
 {% block title %}{{ p.name }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/properties">Properties</a> / {{ p.name }}</p>
@@ -38,4 +38,5 @@
   </tbody>
 </table>
 {% else %}<p class="empty">No units yet.</p>{% endif %}
+{{ m.history(history) }}
 {% endblock %}

@@ -46,7 +46,8 @@ async def login_submit(request: Request, conn: DB):
 
 
 @router.post("/logout")
-def logout():
+def logout(request: Request, conn: DB):
+    svc.record_logout(conn, current_user_optional(request, conn))
     response = redirect("/login", "You have been logged out.")
     end_session(response)
     return response

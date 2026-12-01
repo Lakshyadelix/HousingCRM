@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">Every create, update, archive, delete, login and logout — newest first. This log cannot be edited or deleted.</p>
+<form class="filters" method="get" action="/audit">
+  <select name="entity_type" aria-label="Record type">
+    <option value="">All record types</option>
+    {% for t in entity_types %}<option value="{{ t }}"{% if t == filters.entity_type %} selected{% endif %}>{{ t|label }}</option>{% endfor %}
+  </select>
+  <select name="action" aria-label="Action">
+    <option value="">All actions</option>
+    {% for a in actions %}<option value="{{ a }}"{% if a == filters.action %} selected{% endif %}>{{ a|label }}</option>{% endfor %}
+  </select>
+  <select name="user_id" aria-label="User">
+    <option value="">All users</option>
+    {% for u in users %}<option value="{{ u.id }}"{% if u.id|string == filters.user_id %} selected{% endif %}>{{ u.full_name }}</option>{% endfor %}
+  </select>
+  <label class="muted">From <input type="date" name="date_from" value="{{ filters.date_from }}"></label>
+  <label class="muted">To <input type="date" name="date_to" value="{{ filters.date_to }}"></label>
+  <button type="submit" class="btn secondary">Filter</button>
+  <a href="/audit">Clear</a>
+</form>
+{% if page.items %}
+<table>
+  <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Record</th><th>Changes</th><th>IP</th></tr></thead>
+  <tbody>
+  {% for e in page.items %}
+    <tr>
+      <td>{{ e.occurred_at[:19]|replace('T', ' ') }}</td>
+      <td>{{ e.user_name or 'System / anonymous' }}</td>
+      <td>{{ m.badge(e.action) }}</td>
+      <td>{{ m.entity_link(e.entity_type, e.entity_id) }}</td>
+      <td>{{ m.changes(e.changes) }}</td>
+      <td class="muted">{{ e.ip_address or '' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No audit entries match.</p>{% endif %}
+{{ m.pager(page, request) }}
+{% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "macros.html" as m %}
+{% import "macros.html" as m with context %}
 {% block title %}{{ 'Edit unit' if unit else 'New unit' }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/units">Units</a>{% if unit %} / <a href="/units/{{ unit.id }}">{{ unit.property_name }} — {{ unit.label }}</a>{% endif %}</p>

@@ -31,13 +31,15 @@ from app.deps import DB, current_user_optional, require_user
 from app.errors import AppError, NotAuthenticated
 from app.routes.api import properties as api_properties
 from app.routes.api import tenants as api_tenants
+from app.routes.web import audit as web_audit
 from app.routes.web import auth as web_auth
 from app.routes.web import properties as web_properties
 from app.routes.web import tenants as web_tenants
+from app.services import audit as audit_service
 from app.web import render
 
 # Routers that require a logged-in user for EVERY route they contain.
-PROTECTED_ROUTERS = (api_tenants, api_properties, web_tenants, web_properties)
+PROTECTED_ROUTERS = (api_tenants, api_properties, web_tenants, web_properties, web_audit)
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -108,6 +110,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return render(request, "error.html", exc.status_code, code=exc.status_code, message=message)
 
     # ------------------------------------------------------------ middleware
+    @app.middleware("http")
+    async def remember_client_ip(request: Request, call_next):
+        """Make the caller's IP available to the audit log without passing it everywhere."""
+        token = audit_service.current_ip.set(request.client.host if request.client else None)
+        try:
+            return await call_next(request)
+        finally:
+            audit_service.current_ip.reset(token)
+
     @app.middleware("http")
     async def check_origin(request: Request, call_next):
         """CSRF defence #2: browsers send an Origin (or Referer) header with form posts.

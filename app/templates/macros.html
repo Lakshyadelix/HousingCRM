@@ -1,4 +1,4 @@
-{# Reusable form & display pieces. Import with:  {% import "macros.html" as m %} #}
+{# Reusable form & display pieces. Import with:  {% import "macros.html" as m with context %} #}
 
 {% macro input(name, label, f, errors, type="text", required=false, step=none, placeholder="", help="") -%}
 <div class="field{% if errors.get(name) %} has-error{% endif %}">
@@ -54,6 +54,44 @@
   <span class="muted">{{ page.total }} record{{ '' if page.total == 1 else 's' }}{% if page.pages > 1 %} · page {{ page.page }} of {{ page.pages }}{% endif %}</span>
   {% if page.has_next %}<a href="{{ with_page(request, page.page + 1) }}">Next →</a>{% endif %}
 </nav>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- audit (M4) #}
+{% macro value(field, v) -%}
+{%- if v is none -%}∅
+{%- elif field.endswith('_minor') and v is number -%}{{ v|money }}
+{%- else -%}{{ v }}{%- endif -%}
+{%- endmacro %}
+
+{% macro changes(ch) -%}
+{% if ch %}<div class="diff">
+  {% for field, pair in ch.items() %}
+    <div>{{ field }}: {% if pair[0] is not none %}<del>{{ value(field, pair[0]) }}</del> → {% endif %}<ins>{{ value(field, pair[1]) }}</ins></div>
+  {% endfor %}
+</div>{% endif %}
+{%- endmacro %}
+
+{% macro entity_link(entity_type, entity_id) -%}
+{% set urls = {"tenant": "/tenants/", "property": "/properties/", "unit": "/units/", "lease": "/leases/",
+               "maintenance": "/maintenance/"} %}
+{% if entity_id and entity_type in urls %}<a href="{{ urls[entity_type] }}{{ entity_id }}">{{ entity_type|label }} #{{ entity_id }}</a>
+{% elif entity_id %}{{ entity_type|label }} #{{ entity_id }}{% else %}{{ entity_type|label }}{% endif %}
+{%- endmacro %}
+
+{% macro history(entries) -%}
+<h2>History</h2>
+{% if entries %}
+<ul class="timeline card">
+  {% for e in entries %}
+  <li>
+    <div class="meta">{{ e.occurred_at[:19]|replace('T', ' ') }} UTC · {{ e.user_name or 'System' }} · <strong>{{ e.action|label }}</strong></div>
+    {{ changes(e.changes) }}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No recorded changes yet. (Demo data is loaded directly, so it has no history until someone edits it.)</p>
+{% endif %}
 {%- endmacro %}
 
 {% macro confirm_button(action, label, message, cls="btn danger") -%}

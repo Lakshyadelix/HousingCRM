@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "macros.html" as m %}
+{% import "macros.html" as m with context %}
 {% block title %}{{ 'Edit tenant' if tenant else 'New tenant' }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/tenants">Tenants</a>{% if tenant %} / <a href="/tenants/{{ tenant.id }}">{{ tenant.first_name }} {{ tenant.last_name }}</a>{% endif %}</p>

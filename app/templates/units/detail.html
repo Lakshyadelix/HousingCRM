@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "macros.html" as m %}
+{% import "macros.html" as m with context %}
 {% block title %}{{ u.property_name }} — {{ u.label }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/units">Units</a> / <a href="/properties/{{ u.property_id }}">{{ u.property_name }}</a> / {{ u.label }}</p>
@@ -17,4 +17,5 @@
     <dt>Market rent</dt><dd>{{ u.market_rent_minor|money }} / month</dd>
   </dl>
 </section>
+{{ m.history(history) }}
 {% endblock %}

@@ -5,12 +5,18 @@ from __future__ import annotations
 import sqlite3
 
 from app.errors import Conflict, NotFound, ValidationFailed
+from app.repositories import audit as audit_repo
 from app.repositories import users as user_repo
 from app.schemas import UserCreate, UserUpdate
 from app.security import CurrentUser, hash_password, verify_password
+from app.services import audit
 from app.services.common import integrity_to_error
 
 USER_UNIQUE = {"users.email": ("email", "A user with this email already exists.")}
+
+# Brute-force protection: this many failed logins for one email within the window locks it.
+MAX_FAILED_LOGINS = 5
+LOCKOUT_MINUTES = 15
 
 # A real hash of a random string: used so a login for an UNKNOWN email takes as long
 # as one for a known email (otherwise response time would reveal which emails exist).
@@ -22,14 +28,29 @@ def to_current_user(row: dict) -> CurrentUser:
 
 
 def authenticate(conn: sqlite3.Connection, email: str, password: str) -> CurrentUser:
-    """Check credentials. Raises ValidationFailed with a deliberately vague message."""
-    row = user_repo.get_by_email(conn, (email or "").strip())
-    if row is None:
-        verify_password(password or "", _DUMMY_HASH)
+    """Check credentials. Raises ValidationFailed with a deliberately vague message.
+    Every attempt — success or failure — is written to the audit log."""
+    email = (email or "").strip()
+    if audit_repo.recent_failed_logins(conn, email, LOCKOUT_MINUTES) >= MAX_FAILED_LOGINS:
+        raise ValidationFailed(f"Too many failed attempts. Try again in {LOCKOUT_MINUTES} minutes.")
+
+    row = user_repo.get_by_email(conn, email)
+    ok = verify_password(password or "", row["password_hash"] if row else _DUMMY_HASH)
+    if not row or not ok or not row["is_active"]:
+        with conn:
+            audit.record(conn, None, "login_failed", "user", row["id"] if row else None, {"email": [None, email]})
         raise ValidationFailed("Invalid email or password.")
-    if not verify_password(password or "", row["password_hash"]) or not row["is_active"]:
-        raise ValidationFailed("Invalid email or password.")
-    return to_current_user(row)
+
+    user = to_current_user(row)
+    with conn:
+        audit.record(conn, user, "login", "user", user.id)
+    return user
+
+
+def record_logout(conn: sqlite3.Connection, actor: CurrentUser | None) -> None:
+    if actor:
+        with conn:
+            audit.record(conn, actor, "logout", "user", actor.id)
 
 
 def list_users(conn):
@@ -49,6 +70,7 @@ def create_user(conn: sqlite3.Connection, data: UserCreate, actor: CurrentUser |
     try:
         with conn:
             user_id = user_repo.create(conn, values)
+            audit.record_change(conn, actor, "create", "user", user_id, None, user_repo.get(conn, user_id))
     except sqlite3.IntegrityError as exc:
         raise integrity_to_error(exc, USER_UNIQUE) from None
     return get_user(conn, user_id)
@@ -64,6 +86,7 @@ def update_user(conn: sqlite3.Connection, user_id: int, data: UserUpdate, actor:
     with conn:
         user_repo.update(conn, user_id, {"full_name": data.full_name, "role": data.role,
                                          "is_active": 1 if data.is_active else 0})
+        audit.record_change(conn, actor, "update", "user", user_id, current, user_repo.get_public(conn, user_id))
     return get_user(conn, user_id)
 
 
@@ -74,6 +97,7 @@ def set_password(conn: sqlite3.Connection, user_id: int, new_password: str, acto
                                {"new_password": "Password must be at least 8 characters."})
     with conn:
         user_repo.update(conn, user_id, {"password_hash": hash_password(new_password)})
+        audit.record(conn, actor, "password_change", "user", user_id)  # never log the password itself
 
 
 def change_own_password(conn: sqlite3.Connection, actor: CurrentUser, current_password: str, new_password: str) -> None:

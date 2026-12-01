@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request
 from app.deps import DB, Editor
 from app.errors import ValidationFailed
 from app.schemas import TenantIn, parse
+from app.repositories import audit as audit_repo
 from app.services import tenants as svc
 from app.web import form_dict, redirect, render
 
@@ -40,7 +41,8 @@ async def tenant_create(request: Request, conn: DB, user: Editor):
 @router.get("/tenants/{tenant_id}")
 def tenant_detail(request: Request, tenant_id: int, conn: DB):
     tenant = svc.get_tenant(conn, tenant_id)
-    return render(request, "tenants/detail.html", t=tenant)
+    return render(request, "tenants/detail.html", t=tenant,
+                  history=audit_repo.for_entity(conn, "tenant", tenant_id))
 
 
 @router.get("/tenants/{tenant_id}/edit")

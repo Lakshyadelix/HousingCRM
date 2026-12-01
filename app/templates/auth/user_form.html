@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "macros.html" as m %}
+{% import "macros.html" as m with context %}
 {% block title %}{{ 'Edit user' if edit_user else 'New user' }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/users">Users</a></p>

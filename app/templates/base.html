@@ -25,6 +25,7 @@
     {% endfor %}
     {% if user.is_admin %}
       <a href="/users"{% if request.url.path.startswith('/users') %} class="active"{% endif %}>Users</a>
+      <a href="/audit"{% if request.url.path.startswith('/audit') %} class="active"{% endif %}>Audit</a>
     {% endif %}
   </nav>
   <div class="usermenu">

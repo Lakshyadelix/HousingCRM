@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request
 from app.deps import DB, Editor
 from app.errors import Conflict, ValidationFailed
 from app.money import to_minor
+from app.repositories import audit as audit_repo
 from app.repositories import properties as property_repo
 from app.repositories import units as unit_repo
 from app.schemas import PropertyIn, UnitIn, parse
@@ -45,7 +46,8 @@ async def property_create(request: Request, conn: DB, user: Editor):
 @router.get("/properties/{property_id}")
 def property_detail(request: Request, property_id: int, conn: DB):
     prop = svc.get_property(conn, property_id)
-    return render(request, "properties/detail.html", p=prop, units=unit_repo.for_property(conn, property_id))
+    return render(request, "properties/detail.html", p=prop, units=unit_repo.for_property(conn, property_id),
+                  history=audit_repo.for_entity(conn, "property", property_id))
 
 
 @router.get("/properties/{property_id}/edit")
@@ -116,7 +118,8 @@ async def unit_create(request: Request, conn: DB, user: Editor):
 
 @router.get("/units/{unit_id}")
 def unit_detail(request: Request, unit_id: int, conn: DB):
-    return render(request, "units/detail.html", u=svc.get_unit(conn, unit_id))
+    return render(request, "units/detail.html", u=svc.get_unit(conn, unit_id),
+                  history=audit_repo.for_entity(conn, "unit", unit_id))
 
 
 @router.get("/units/{unit_id}/edit")
