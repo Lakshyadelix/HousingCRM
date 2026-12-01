@@ -83,8 +83,19 @@ DEMO_USERS = [
 ]
 
 
-def seed_users(conn: sqlite3.Connection) -> int:
-    """Create the demo staff accounts that don't exist yet. Returns how many were created."""
+# In demo mode these shared accounts are shown on the login page. Admin is never shared:
+# its password comes from HOUSINGCRM_ADMIN_PASSWORD (see config.py).
+PUBLIC_DEMO_EMAILS = frozenset({"manager@example.com", "viewer@example.com"})
+
+
+def demo_logins() -> list[dict]:
+    """The shared demo accounts, for the login page in demo mode."""
+    return [{"email": e, "role": r, "password": p} for e, _, r, p in DEMO_USERS if e in PUBLIC_DEMO_EMAILS]
+
+
+def seed_users(conn: sqlite3.Connection, admin_password: str | None = None) -> int:
+    """Create the demo staff accounts that don't exist yet. Returns how many were created.
+    admin_password overrides the published demo password for the admin account."""
     from app.security import hash_password
 
     created = 0
@@ -92,6 +103,8 @@ def seed_users(conn: sqlite3.Connection) -> int:
         for email, name, role, password in DEMO_USERS:
             if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
                 continue
+            if role == "admin" and admin_password:
+                password = admin_password
             conn.execute(
                 "INSERT INTO users (email, full_name, role, password_hash) VALUES (?, ?, ?, ?)",
                 (email, name, role, hash_password(password)),
@@ -100,9 +113,9 @@ def seed_users(conn: sqlite3.Connection) -> int:
     return created
 
 
-def seed(conn: sqlite3.Connection) -> bool:
+def seed(conn: sqlite3.Connection, admin_password: str | None = None) -> bool:
     """Insert demo data. Returns False (and does nothing) if data already exists."""
-    seed_users(conn)
+    seed_users(conn, admin_password)
     if conn.execute("SELECT COUNT(*) FROM properties").fetchone()[0]:
         return False
 

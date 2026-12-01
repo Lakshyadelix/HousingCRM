@@ -9,6 +9,16 @@ dev database, a test database, or a production one without edits.
                               and saved in data/.secret_key)
     HOUSINGCRM_COOKIE_SECURE  "1" to send cookies over HTTPS only (set this in production)
     HOUSINGCRM_SESSION_HOURS  how long a login lasts (default: 12)
+
+  Hosting (see docs/DEPLOYMENT.md):
+    HOUSINGCRM_ENV            "production" turns on the strict checks below (default: development)
+                              - refuses to start without a HOUSINGCRM_SECRET_KEY of 32+ characters
+                              - secure (HTTPS-only) cookies and an HSTS header
+    HOUSINGCRM_DEMO_MODE      "1" = public demo: the database is wiped and re-seeded on every start,
+                              the shared demo logins are shown on the login page, and those
+                              shared accounts can't be locked out or have their password changed
+    HOUSINGCRM_ADMIN_PASSWORD password for the seeded admin account. In production it's never
+                              the published demo one; if unset, admin gets a random password nobody knows
 """
 
 from __future__ import annotations
@@ -29,6 +39,13 @@ class Settings:
     app_name: str = "HousingCRM"
     cookie_secure: bool = False
     session_hours: int = 12
+    env: str = "development"
+    demo_mode: bool = False
+    admin_password: str | None = None
+
+    @property
+    def is_production(self) -> bool:
+        return self.env == "production"
 
     @property
     def backup_dir(self) -> Path:
@@ -48,12 +65,28 @@ def _secret_key(data_dir: Path) -> str:
     return key
 
 
+class ConfigError(RuntimeError):
+    """The environment is unsafe to run in; the app refuses to start rather than run insecurely."""
+
+
+def _flag(name: str, default: str = "0") -> bool:
+    return os.environ.get(name, default).strip().lower() in ("1", "true", "yes", "on")
+
+
 def load_settings() -> Settings:
     db_path = Path(os.environ.get("HOUSINGCRM_DB_PATH", PROJECT_ROOT / "data" / "housingcrm.db"))
+    env = os.environ.get("HOUSINGCRM_ENV", "development").strip().lower()
+    production = env == "production"
+    if production and len(os.environ.get("HOUSINGCRM_SECRET_KEY", "")) < 32:
+        # A guessable key would let anyone forge a session cookie for any user, so fail loudly.
+        raise ConfigError("HOUSINGCRM_SECRET_KEY must be set to a random value of 32+ characters in production.")
     return Settings(
         db_path=db_path,
         secret_key=_secret_key(db_path.parent),
         currency=os.environ.get("HOUSINGCRM_CURRENCY", "GBP"),
-        cookie_secure=os.environ.get("HOUSINGCRM_COOKIE_SECURE", "0") == "1",
+        cookie_secure=_flag("HOUSINGCRM_COOKIE_SECURE", "1" if production else "0"),
         session_hours=int(os.environ.get("HOUSINGCRM_SESSION_HOURS", "12")),
+        env=env,
+        demo_mode=_flag("HOUSINGCRM_DEMO_MODE"),
+        admin_password=os.environ.get("HOUSINGCRM_ADMIN_PASSWORD") or None,
     )

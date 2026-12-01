@@ -8,6 +8,7 @@
   {# HTMX: lets a form/link fetch HTML from the server and swap part of the page. Optional —
      every page still works without it (plain links and forms). #}
   <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -41,6 +42,9 @@
   {% endif %}
 </header>
 
+{% if settings.demo_mode %}
+<div class="demo-banner" role="note">Public demo: everything resets when the server restarts. Please don't enter real personal information.</div>
+{% endif %}
 <main class="container">
   {% if flash %}<div class="flash" role="status">{{ flash }}</div>{% endif %}
   {% block content %}{% endblock %}

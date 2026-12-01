@@ -8,6 +8,7 @@ from app.deps import DB, Admin, User, current_user_optional, end_session, start_
 from app.errors import Conflict, ValidationFailed
 from app.repositories import users as user_repo
 from app.schemas import PasswordChange, UserCreate, UserUpdate, parse
+from app.seed import PUBLIC_DEMO_EMAILS, demo_logins
 from app.services import users as svc
 from app.web import form_dict, redirect, render
 
@@ -15,6 +16,14 @@ router = APIRouter(include_in_schema=False)
 
 ROLE_OPTIONS = [("viewer", "Viewer — read only"), ("manager", "Manager — can edit records"),
                 ("admin", "Admin — everything, incl. users & audit")]
+
+
+def _shared_demo_account(request: Request, email: str) -> bool:
+    return request.app.state.settings.demo_mode and email.lower() in PUBLIC_DEMO_EMAILS
+
+
+def _login_context(request: Request) -> dict:
+    return {"demo_logins": demo_logins() if request.app.state.settings.demo_mode else []}
 
 
 def _safe_next(url: str | None) -> str:
@@ -29,17 +38,19 @@ def _safe_next(url: str | None) -> str:
 def login_page(request: Request, conn: DB, next: str = "/"):
     if current_user_optional(request, conn):
         return redirect(_safe_next(next))
-    return render(request, "auth/login.html", next=next)
+    return render(request, "auth/login.html", next=next, **_login_context(request))
 
 
 @router.post("/login")
 async def login_submit(request: Request, conn: DB):
     f = await form_dict(request)
     try:
-        user = svc.authenticate(conn, f.get("email", ""), f.get("password", ""))
+        demo = request.app.state.settings.demo_mode
+        user = svc.authenticate(conn, f.get("email", ""), f.get("password", ""),
+                                no_lockout=PUBLIC_DEMO_EMAILS if demo else frozenset())
     except ValidationFailed as exc:
         return render(request, "auth/login.html", 401, next=f.get("next", "/"), error=exc.message,
-                      f={"email": f.get("email", "")})
+                      f={"email": f.get("email", "")}, **_login_context(request))
     response = redirect(_safe_next(f.get("next")), f"Welcome, {user.full_name}.")
     start_session(response, request, user_repo.get(conn, user.id))
     return response
@@ -62,6 +73,9 @@ def account_page(request: Request, user: User):
 @router.post("/account/password")
 async def account_password(request: Request, conn: DB, user: User):
     f = await form_dict(request)
+    if _shared_demo_account(request, user.email):
+        return render(request, "auth/account.html", 403,
+                      errors={"__all__": "This is a shared demo account, so its password can't be changed."})
     try:
         data = parse(PasswordChange, f)
         svc.change_own_password(conn, user, data.current_password, data.new_password)

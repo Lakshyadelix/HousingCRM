@@ -143,3 +143,10 @@ form.inline { display: inline; }
 .small { font-size: .85rem; }
 .badge-low, .badge-ended, .badge-cancelled { background: var(--border); color: var(--muted); }
 @media (max-width: 900px) { .board { grid-template-columns: repeat(5, 220px); } }
+
+/* Hosting / demo mode */
+.demo-banner { background: var(--warn-bg, #fef3c7); color: var(--warn, #b45309); text-align: center;
+               padding: .45rem 1rem; font-size: .9rem; border-bottom: 1px solid currentColor; }
+.login-box.wide { max-width: 520px; }
+.demo-logins { margin-top: 1.2rem; font-size: .9rem; }
+.demo-logins code { font-size: .85rem; }

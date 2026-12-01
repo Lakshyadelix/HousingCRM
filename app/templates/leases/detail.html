@@ -45,7 +45,7 @@
   {% if user.can_edit and lease.status == 'active' %}
   <h2>End this lease</h2>
   <form method="post" action="/leases/{{ lease.id }}/end" class="form-grid"
-        onsubmit="return confirm('End this lease? The unit becomes vacant and charges after the end date are removed.')">
+        data-confirm="End this lease? The unit becomes vacant and charges after the end date are removed.">
     <div class="field"><label for="e-date">End date</label><input id="e-date" type="date" name="end_date" value="{{ today }}" required></div>
     <div class="field"><label><input type="checkbox" name="terminated"> Terminated early</label></div>
     <div class="form-actions"><button type="submit" class="btn danger">End lease</button></div>

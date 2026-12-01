@@ -3,7 +3,7 @@
 Each milestone adds one **layer of how a CRM works**, ships with automated tests, and has a short manual
 check you can do in the browser. A milestone is done only when its automated tests pass and you have run the manual checks yourself.
 
-> **Status (2026-12-01):** M2–M8 were built in one session, each with passing automated tests (145 in total) and its own git commit. The manual checks below are left unticked for you to run; [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) walks through all of them step by step, from M0.
+> **Status (2026-12-01):** M2–M8 were built in one session, each with passing automated tests (154 in total, including M9) and its own git commit. The manual checks below are left unticked for you to run; [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) walks through all of them step by step, from M0.
 
 | # | Milestone | CRM concept you learn | Status |
 |---|---|---|---|
@@ -16,6 +16,7 @@ check you can do in the browser. A milestone is done only when its automated tes
 | M6 | Maintenance requests | Workflows / state machines, assignment, SLAs | ✅ Built (2026-12-01), awaiting your manual check |
 | M7 | Reporting dashboard | SQL aggregation, KPIs, charts | ✅ Built (2026-12-01), awaiting your manual check |
 | M8 | Import/export, backups & v1.0 | Data portability, operations, release | ✅ Built (2026-12-01), awaiting your manual check |
+| M9 | Hosting (free public demo) | Production config, secrets, security headers, reverse proxies, deploys | ✅ Code ready (2026-12-01); you create the GitHub/Render accounts |
 
 Run every test so far with:
 ```powershell
@@ -192,10 +193,32 @@ Run every test so far with:
 - [x] `python -m app.cli backup`: consistent online backup using SQLite's backup API; plus `restore`
 - [x] Structured logging and friendly 500 error page
 - [x] Final README user guide (screenshots left out to keep the repo small)
-- [ ] *(Optional)* Free hosting walkthrough (not done)
+- [x] Free hosting walkthrough: moved to M9
 
 **Automated tests:** `tests/test_m8_operations.py` (21 tests)
 
 **Acceptance tests**
 - [x] Automated: import of a CSV with 1 bad row imports the good rows and reports the bad one; backup → restore round-trip preserves all data
 - [ ] Manual: export tenants to CSV, open it in Excel/LibreOffice, then take and restore a backup
+
+---
+
+## M9: Hosting (free public demo) ✅
+
+**Goal:** A public link anyone can open, without weakening security.
+
+**Deliverables**
+- [x] `HOUSINGCRM_ENV=production`: refuses to start without a strong secret key; HTTPS-only cookies; HSTS
+- [x] Security headers on every response: Content-Security-Policy (no inline scripts), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`
+- [x] Inline JavaScript moved to `/static/app.js` and `/static/dashboard.js`, so the CSP can forbid inline scripts
+- [x] Demo mode: fresh demo data on every start; demo banner; shared manager/viewer logins on the login page; shared accounts can't be locked out or re-passworded; admin password only from an env var
+- [x] `render.yaml` Blueprint (Render free tier) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- [ ] You: push to GitHub and create the Render service (steps in DEPLOYMENT.md)
+
+**Automated tests:** `tests/test_m9_hosting.py` (9 tests)
+
+**Acceptance tests**
+- [x] Automated: production refuses a weak key; headers present; demo restart restores the data; admin's published password is rejected in demo mode
+- [x] Checked locally in production + demo mode: charts and HTMX run under the CSP, and the real client IP is logged behind a proxy
+- [ ] Manual: the Render URL's `/health` is OK, the login page shows the demo logins, and admin works only with your private password
+

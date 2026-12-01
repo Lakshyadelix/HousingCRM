@@ -110,7 +110,7 @@
 {%- endmacro %}
 
 {% macro confirm_button(action, label, message, cls="btn danger") -%}
-<form method="post" action="{{ action }}" class="inline" onsubmit="return confirm('{{ message }}')">
+<form method="post" action="{{ action }}" class="inline" data-confirm="{{ message }}">
   <button type="submit" class="{{ cls }}">{{ label }}</button>
 </form>
 {%- endmacro %}

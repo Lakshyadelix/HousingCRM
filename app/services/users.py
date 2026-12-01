@@ -27,11 +27,15 @@ def to_current_user(row: dict) -> CurrentUser:
     return CurrentUser(id=row["id"], email=row["email"], full_name=row["full_name"], role=row["role"])
 
 
-def authenticate(conn: sqlite3.Connection, email: str, password: str) -> CurrentUser:
+def authenticate(conn: sqlite3.Connection, email: str, password: str,
+                 no_lockout: frozenset[str] = frozenset()) -> CurrentUser:
     """Check credentials. Raises ValidationFailed with a deliberately vague message.
-    Every attempt — success or failure — is written to the audit log."""
+    Every attempt — success or failure — is written to the audit log.
+    `no_lockout`: emails exempt from lockout (the public demo's shared accounts, whose passwords
+    are published anyway — otherwise any visitor could lock everyone else out)."""
     email = (email or "").strip()
-    if audit_repo.recent_failed_logins(conn, email, LOCKOUT_MINUTES) >= MAX_FAILED_LOGINS:
+    exempt = email.lower() in no_lockout
+    if not exempt and audit_repo.recent_failed_logins(conn, email, LOCKOUT_MINUTES) >= MAX_FAILED_LOGINS:
         raise ValidationFailed(f"Too many failed attempts. Try again in {LOCKOUT_MINUTES} minutes.")
 
     row = user_repo.get_by_email(conn, email)

@@ -1,0 +1,26 @@
+# Render "Blueprint": describes the hosted service so deploying is a few clicks.
+# Docs: https://render.com/docs/blueprint-spec — walkthrough in docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: housingcrm-demo
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # Render sits in front of the app as a reverse proxy. FORWARDED_ALLOW_IPS (below) makes uvicorn
+    # trust its X-Forwarded-* headers, so audit logs record the visitor's real IP and https scheme.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true            # every push to the main branch redeploys
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"              # only Render's proxy can reach the app, so trusting it is safe
+      - key: HOUSINGCRM_ENV
+        value: production
+      - key: HOUSINGCRM_DEMO_MODE
+        value: "1"
+      - key: HOUSINGCRM_SECRET_KEY
+        generateValue: true     # Render creates a long random value; nobody needs to know it
+      - key: HOUSINGCRM_ADMIN_PASSWORD
+        sync: false             # Render asks you for this when you create the service; keep it private

@@ -53,6 +53,24 @@ PROTECTED_ROUTERS = (api_tenants, api_properties, api_leases, api_maintenance, a
                      web_dashboard, web_tenants, web_properties, web_leases, web_maintenance, web_data, web_audit)
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
+# Content-Security-Policy: the browser refuses to run any script that isn't from our own
+# /static folder or the one CDN we use. If an attacker ever got HTML into a page (XSS),
+# their inline <script> simply wouldn't execute. (That's why the templates contain no inline
+# JavaScript: confirm dialogs and charts live in /static/*.js.)
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline'",   # inline style="" attributes and HTMX's indicator styles
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",            # nobody may put the CRM inside an <iframe> (clickjacking)
+])
+# FastAPI's interactive docs page uses inline scripts from its own template, so it gets no CSP.
+CSP_EXEMPT = ("/docs", "/redoc", "/openapi.json")
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("housingcrm")
 
@@ -70,6 +88,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         # Startup: bring the database schema up to date before serving any request.
+        if settings.demo_mode:
+            from app.demo import rebuild_demo_database
+
+            rebuild_demo_database(settings)
         conn = connect(settings.db_path)
         try:
             ran = migrate(conn)
@@ -153,6 +175,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             user = getattr(getattr(request.state, "user", None), "email", "-")
             log.info("%s %s -> %s in %.0fms user=%s", request.method, request.url.path, response.status_code,
                      (time.perf_counter() - start) * 1000, user)
+        return response
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        """Headers that tell the browser to switch on its built-in protections."""
+        response = await call_next(request)
+        headers = response.headers
+        headers.setdefault("X-Content-Type-Options", "nosniff")   # don't guess file types
+        headers.setdefault("Referrer-Policy", "same-origin")      # don't leak URLs to other sites
+        headers.setdefault("X-Frame-Options", "DENY")             # older browsers' clickjacking guard
+        headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if not request.url.path.startswith(CSP_EXEMPT):
+            headers.setdefault("Content-Security-Policy", CSP)
+        if settings.is_production:
+            # HSTS: once seen, the browser only ever uses HTTPS for this site.
+            headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
     @app.middleware("http")
